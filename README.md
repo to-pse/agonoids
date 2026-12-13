@@ -42,10 +42,10 @@ Copyright (C) 2026 Tobias Erichsen.
 
 AGONOIDS project-authored source code, build files, benchmarks, tests and documentation are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). This program is distributed without any warranty, to the extent permitted by applicable law.
 
-Third-party components retain their own licenses. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the ongoing agondev v0.23 runtime licensing review.
+Third-party components retain their own licenses. The AgonDev maintainer has confirmed LGPL-3.0 licensing for the runtime, subject to the outstanding third-party provenance review. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [LICENSES](LICENSES/) for details.
 
 ### Binary distribution
 
-AGONOIDS is currently distributed in source code form only. Precompiled binaries are not currently provided, pending clarification of the licensing and redistribution terms of the agondev runtime libraries.
+AGONOIDS is currently distributed in source code form only. Binary distribution is being prepared and remains pending clarification of the redistribution permissions for Zilog-derived runtime components and completion of the corresponding-source and relinking preparations.
 
 Users can build AGONOIDS themselves using agondev v0.23 and the build instructions provided above.
