@@ -1,0 +1,17 @@
+/bin/
+/obj/
+*.his
+*.his.*
+
+/agonoids.tmp
+/agonoids.bak
+
+*.bin
+*.elf
+*.map
+*.o
+*.d
+*~
+
+# Private local development notes
+/HANDOVER-LOCAL.md

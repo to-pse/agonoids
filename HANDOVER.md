@@ -1,0 +1,92 @@
+# AGONOIDS – engineering handover (0.1.0, 2026-12-13)
+
+## Project scope
+Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0 is the initial public source baseline. Single-player gameplay supports keyboard and selectable Atari-compatible joystick input. Gameplay and UI use vector graphics, with optional raster diagnostics. The game requires standard VDP firmware. Planned modes include cooperative and competitive local multiplayer.
+
+## Environment and deployment
+- Reference build environment: aarch64 Linux (Debian 13.8), Git.
+- agondev 0.23 and ez80-none-elf-clang 15.0.7. Makefile includes `$(shell agondev-config --makefile)`, argument processing and exit handler enabled.
+- `make` produces `bin/agonoids.bin`. Reference MOS load address 0x040000, stack top 0x0B0000; verify against the linker map.
+- Copy the binary to the root of a mounted Console8 SD card and safely eject it. From BASIC use `*BYE`, then MOS `LOAD /agonoids.bin` and `RUN`. Escape exits.
+- Reference hardware: MOS 3.0.2 Arthur, VDP 2.16.0 Bistromathics, flash utility 1.10, BBC BASIC V native 24-bit 1.0RC2. Atari-compatible joysticks. Reference video path: OSSC 1.8 firmware 1.12a, AV3 RGBHV to HDMI.
+- Reference emulator: Fab Agon Emulator 1.3.0-beta1 on Windows, VDP 2.16.0, MOS 3.2.0 beta1. Copy the binary to its SD-card directory. Timing differs from hardware.
+
+## Architecture
+- `src/main.c`: TITLE/SCORES/PLAY/GAMEOVER/INITIALS state machine; Q8 fixed-point positions, toroidal wrap and collision, 64 precomputed directions, capped catch-up (8 ticks). Physics uses MOS time / 2, nominally 60 updates/s on calibrated hardware. Extreme stalls can slow simulation through discarded ticks. Two ship slots are allocated; only the first is simulated and rendered.
+- Gameplay object limits: 28 rocks, 4 player shots, 16 particles, 6 enemy shots. Waves, UFOs, hyperspace, optional damping and extra lives every 10000 points.
+- `src/options.c`: help/version, diagnostics, damping, sound, UFO, hyperspace and highscore toggles. Seed/start-wave/lives overrides disable highscore saving.
+
+## Input
+Left/right rotate, up thrust, fire or space shoots, down activates hyperspace. MOS keyboard bitmap (`vdp_getKeyMap`) is sampled on the simulation tick. Keyboard and selected joystick share a five-bit action mask. Space has a separate start edge; either joystick can select its port by firing at the title screen.
+
+## Rendering and vector font
+Mode 129: 640x480, four colours, double buffered. Palette black/grey/white/red. Commands accumulate in a 4096-byte buffer; clear, draw, then VDU 23,0,C3 swap. Reusable VDP buffers: rocks 5000–5008; ships/flames 5010–5137; UFO 5140–5141; HUD ship 5142; glyphs from 5200. Geometry is generated at startup.
+
+`src/vectorfont.c` implements a custom stroke font on a 4x6 grid with sizes 12, 20, 32 and 48. Supported characters are uppercase A–Z, digits 0–9, space and punctuation (`.-!?*/:^&`). Unsupported characters map to `?`. Glyphs use reusable per-size VDP buffers initialized at startup. `vectorfont_width()` supports text alignment. UI coordinates are top-origin.
+
+## User interface
+Red (logical colour 3): title, title highscore, HIGH SCORES, NEW HIGH SCORE!, GAME OVER, selected initial and marker. White (2): highscore rows, primary prompts and HUD. Grey (1): table headings and secondary labels. HUD reserve count equals lives minus active ship. The title footer displays credits in grey size 12; the shared `AGONOIDS_VERSION` string appears right-aligned with a 12 px margin at y=456. `--help` and `--version` use the same definition in `include/version.h`.
+
+The attract mode uses five independent `Body` instances with random positions, 64 possible headings and speeds of 40–120 Q8 units per tick (~9–28 pixels/s at 60 ticks/s). Motion uses fixed-step ticks and toroidal center-coordinate wrapping; contours can clip at screen edges. A separate PRNG seeded from MOS time (nonzero fallback) isolates title animation from gameplay RNG and `--seed`.
+
+## Highscores
+`src/highscore.c` maintains ten descending scores with three-character initials. Files: `/agonoids.his`, `/agonoids.tmp`, `/agonoids.bak`; format header `AGONOIDS-HIGHSCORES-1`. Recovery order: main, backup, temp. The initials alphabet contains 43 characters: uppercase letters, digits, space and `.-!?*&`. Selection wraps in both directions. Table fields are independently centered at x=198, 312, 426 using `vectorfont_width(12, ...)`; headings, occupied rows and empty placeholders share centers.
+
+## UFO behavior
+Small UFO aim spread: ±8/6/4/3 angle steps at waves 1–3/4–6/7–9/10+. Both UFO sizes and their projectiles can destroy asteroids using shared fragmentation logic. Hull collisions destroy both objects; projectiles are consumed on impact. No player points are awarded. Collision priority: player shots, UFO hull, enemy shots, player ship.
+
+## Audio
+`src/sound.c`: channels 0 shot, 1 hit, 2 explosion, 3 extra life. Main owns channels 4 UFO, 5 enemy shot, 6 hyperspace, 7/8 thrust (player 0 active). Thrust uses VIC noise, 110 Hz parameter, volume 22, three-tick fade and immediate mute on death/hyperspace/exit. Long-note duration convention: 65535; verify indefinite behavior on target.
+
+Gameplay bass pulse: channel 9, triangle waveform alternating 110/146 Hz, volume 28, duration 80 ms. Interval 15–60 simulation ticks based on remaining rock mass (4/2/1), with 15 ticks for the last rock. Active only in PLAY and respects `--no-sound`.
+
+## Empirical performance results
+BASIC object-complexity benchmark reusable buffers: 24–26 objects with 9 edges ~50 nominal FPS DB, 27–32 ~25; 32 objects with 18 edges ~25. Single buffer ~36–27 nominal. Native object-scaling benchmark dynamic generation similar to precomputed on hardware, fence negligible in that benchmark. Emulator ~25 nominal DB regardless of complexity.
+
+Frame-load benchmark calibration: 6000 MOS ticks took ~50 real seconds on hardware and ~53.9 on emulator. Hardware mode129 ~120 MOS ticks/s (2 per VBLANK), so nominal centisecond FPS ×1.2. The game reports estimated real submission FPS using 120 ticks/s, not measured scanout FPS. The reported game FPS already includes this calibration. Fence flush plus synchronous pixel query is not proof of scanout.
+
+| Frame-load benchmark (2 ships + flames) | Rocks/shots/particles | Lines | Bytes/frame | Real hardware FPS approx |
+|---|---|---:|---:|---:|
+| Normal | 8/8/0 | 92 | 262 | 60 |
+| Increased | 16/12/8 | 160 | 502 | 30 |
+| High | 28/16/16 | 244 | 790 | 30 |
+| Extreme | 44/24/32 | 388 | 1270 | 20 |
+
+These are synthetic loads, not game object limits. Emulator results not a substitute for real hardware. The interactive prototype reached 60 FPS on hardware. Occasional 25 FPS was reported playable. Mode tests: 1 640x480 four colours; 19 1024x768 four colours; 145 800x600 two colours DB; 16 800x600 four colours; 129 640x480 four colours DB. Some higher modes no physical display despite emulator support. Mode 129 is the reference gameplay mode.
+
+## Diagnostics
+`--diag` uses cached raster text (VDU 5, graphics cursor, VDU 4 restore) at the bottom of each back buffer. One snapshot per ~120 MOS ticks. Reports estimated submission FPS, minimum interval FPS, active rocks/shots/particles/UFO/enemy shots and peak gameplay command bytes (including swap, excluding diagnostic/audio traffic). Counts are snapshots, not averages. Diagnostics disabled: no extra timing/reporting. CPU/VDP split and line counts are outside the diagnostic scope; accurate profiling requires finer timing and buffer accounting.
+
+## Validation
+Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions. Full regression, dedicated emulator keyboard validation, benchmark reruns and verification of the exact 0.1.0 release build remain outstanding. See `tests/README.md` for the manual checklist. Verify diagnostics on/off, raster placement, thrust press/release/repress, sustained thrust, hyperspace/death/exit, sound off, simultaneous sound effects, highscores and menu transitions.
+
+## Design rationale
+- Q8 fixed-point simulation keeps per-tick arithmetic inexpensive on the eZ80. Precomputed direction vectors and resident VDP geometry avoid repeated trigonometry and geometry transmission during gameplay.
+- Mode 129 combines double buffering with a four-colour palette and a measured hardware workload budget. Standard MOS/VDP firmware keeps deployment independent of custom firmware.
+- Fixed simulation steps separate gameplay speed from submission rate; bounded catch-up limits recovery work after stalls. Separate attract-mode randomness preserves gameplay seed semantics.
+- Separate input, audio, font, options and persistence responsibilities where practical; the main state machine coordinates their lifetimes.
+
+## Architectural invariants
+- Preserve standard firmware compatibility, the reference mode and top-origin pixel coordinates unless a deliberate architecture decision specifies otherwise.
+- Keep simulation timing independent of frame submission; preserve toroidal movement and collision semantics, bounded catch-up and explicit object limits.
+- Keep VDP buffer IDs disjoint, initialize and release resident geometry symmetrically, and account for worst-case command lengths against the 4096-byte command buffer before extending rendering.
+- Preserve independent input actions, joystick selection, keyboard support, audio shutdown on state transitions and the no-sound option.
+- Preserve highscore format and recovery semantics; test compatibility explicitly before altering persistent data. Keep gameplay overrides ineligible for score saving as defined by the options implementation.
+- Keep diagnostic overhead optional and distinguish estimated submission rates from measured display rates.
+
+## Development workflow
+1. Read the relevant source, this handover and the applicable benchmark or test notes before implementing a feature. Treat the source as authoritative for implementation details.
+2. Define scope, expected behavior, resource budgets and acceptance checks. Prefer small, isolated implementation steps.
+3. Build with the reference toolchain; run the manual regression checklist on emulator and real hardware where practical. Record target versions, options, results and untested cases.
+4. For rendering or timing work, repeat representative benchmarks and compare calibrated submission rates, command sizes and gameplay behavior. Do not infer hardware performance solely from emulator results.
+5. Keep this document and relevant reference notes aligned with the current implementation. Keep release history separate from technical reference material and private environment details outside tracked files. Preserve license notices and source-only distribution until the runtime review is resolved.
+
+## Roadmap
+- Implement cooperative and competitive two-player modes using standard firmware; revisit object budgets and separate inputs/sound.
+- Consider HUD caching, particle budgets and small rock geometry if measurements justify optimization.
+- Keep physics timing independent of rendering as far as practical. Central gravity/singularity is outside the planned scope.
+- Maintain benchmark sources in `benchmarks/` and distinguish measured from estimated rates.
+
+## Licensing and release gate
+
+Project-authored material is GPL-3.0-or-later; see LICENSE and README.md. Preserve existing third-party notices and verify provenance before licensing any imported material. The agondev v0.23 runtime review is open (libc, agon, fp, crt). See THIRD-PARTY-NOTICES.md. Public binary distribution remains pending confirmation of license compatibility and corresponding-source/notice obligations. Version 0.1.0 uses Semantic Versioning; the release tag is v0.1.0.
