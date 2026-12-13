@@ -25,17 +25,6 @@ Upstream projects:
 The LGPL-3.0 license text is provided in
 LICENSES/LGPL-3.0.txt.
 
-## nanoprintf
-
-- Author: Charles Nicholson
-- Copyright (C) 2019- by Charles Nicholson
-- Project: https://github.com/charlesnicholson/nanoprintf
-- License: Unlicense OR 0BSD
-
-This component is not linked into AGONOIDS 0.1.1. For reference, the 0BSD option is documented here.
-The original license text and copyright notice are provided
-in LICENSES/0BSD-nanoprintf.txt.
-
 ## Gamma function implementations
 
 The AgonDev runtime includes lgamma and tgamma implementations
