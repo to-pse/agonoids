@@ -25,13 +25,6 @@ Upstream projects:
 The LGPL-3.0 license text is provided in
 LICENSES/LGPL-3.0.txt.
 
-## Gamma function implementations
-
-The AgonDev runtime includes lgamma and tgamma implementations
-identified as public domain in their source files.
-
-These implementations are not linked into AGONOIDS 0.1.1.
-
 ## Startup code
 
 `crt0.src` by Paul Cawte adapts CE Toolchain startup code and
@@ -42,27 +35,19 @@ is preserved in LICENSES/Zlib-agon-bbc-basic-adl.txt.
 
 https://github.com/breakintoprogram/agon-bbc-basic-adl
 
-## Zilog runtime components
+## Excluded runtime components
 
-Several runtime source files retain original copyright
+Several AgonDev runtime source files retain original copyright
 notices from Zilog, Inc., dating from 1987 to 2008.
 
-These files are primarily located in:
+Their licensing provenance and redistribution permissions
+have not been conclusively established.
 
-- src/lib/libc
-- src/lib/libclang
-- src/lib/libm
-
-The original copyright notices must be preserved.
-
-The licensing provenance and redistribution permissions
-for these components are currently being clarified.
+The AGONOIDS 0.1.1 linker-map review found no known Zilog
+copyright-marked objects among 105 runtime archive members.
+This is not a comprehensive provenance audit.
 
 ## Binary distribution
-
-The 0.1.1 linker-map review found no known Zilog copyright-marked
-objects among 105 runtime archive members. This is not a
-comprehensive provenance audit.
 
 Binary distributions include applicable license texts and notices.
 Corresponding application source and build files are available at
