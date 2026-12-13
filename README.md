@@ -1,4 +1,4 @@
-# AGONOIDS 0.1.0
+# AGONOIDS 0.1.1
 
 Original vector arcade space game for Agon Console8. Native eZ80 C, existing VDP firmware, Atari joystick and keyboard controls.
 
@@ -11,6 +11,10 @@ Screenshots captured in the Fab Agon Emulator at the native 640 × 480 game reso
 | Gameplay | High scores |
 | :---: | :---: |
 | ![AGONOIDS gameplay](screenshots/agonoids_play.png) | ![AGONOIDS high scores](screenshots/agonoids_highscore.png) |
+
+## Download and play
+
+Download the binary ZIP from [GitHub Releases](https://github.com/to-pse/agonoids/releases). Extract `agonoids.bin` to the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts.
 
 ## Build and play
 
@@ -26,7 +30,7 @@ Build with agondev 0.23: `make`. Copy `bin/agonoids.bin` to SD; load and run fro
 
 ## Release and development
 
-0.1.0 is the first public source-only release, using Semantic Versioning. Console8 gameplay smoke-test evidence is available; full regression of the exact release build and dedicated emulator keyboard validation remain outstanding. Local multiplayer is the next planned feature milestone (0.2.0).
+0.1.0 was the first public source-only release, using Semantic Versioning. Version 0.1.1 introduces binary distribution and integer-only runtime dependencies. Gameplay was tested in the emulator and on Console8; exhaustive regression is not claimed. Local multiplayer is the next planned feature milestone (0.2.0).
 
 See [HANDOVER.md](HANDOVER.md) for architecture, hardware, empirical benchmarks and next steps, [benchmarks](benchmarks/README.md) for reproducible experiments and [manual tests](tests/README.md) for regression checks.
 
@@ -42,10 +46,12 @@ Copyright (C) 2026 Tobias Erichsen.
 
 AGONOIDS project-authored source code, build files, benchmarks, tests and documentation are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). This program is distributed without any warranty, to the extent permitted by applicable law.
 
-Third-party components retain their own licenses. The AgonDev maintainer has confirmed LGPL-3.0 licensing for the runtime, subject to the outstanding third-party provenance review. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [LICENSES](LICENSES/) for details.
+Third-party components retain their own licenses. The AgonDev maintainer has confirmed LGPL-3.0 licensing for the runtime, with the provenance qualifications documented in the notices. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [LICENSES](LICENSES/) for details.
 
 ### Binary distribution
 
-AGONOIDS is currently distributed in source code form only. Binary distribution is being prepared and remains pending clarification of the redistribution permissions for Zilog-derived runtime components and completion of the corresponding-source and relinking preparations.
+Binary releases include license texts and notices. Corresponding application source and build files are available at the matching release tag; the unmodified runtime source and build files are available at [AgonDev v0.23](https://github.com/AgonPlatform/agondev/tree/v0.23). See the third-party notices for the pinned revision and provenance limitations. Recipients may rebuild the runtime and relink the game against it.
+
+Version 0.1.1 uses precomputed integer geometry and direction tables. Python 3 is only needed to regenerate them (`python3 scripts/generate_geometry.py`); the normal build uses the checked-in header.
 
 Users can build AGONOIDS themselves using agondev v0.23 and the build instructions provided above.

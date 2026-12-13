@@ -12,7 +12,7 @@ and copyright notices.
 - Version: v0.23
 - Commit: 6d22823679b8d0efadc62e47b75fa669fd8ace0b
 - License: LGPL-3.0, as confirmed by the AgonDev maintainer,
-  subject to the outstanding third-party provenance review below.
+  with the provenance qualifications below.
 
 The runtime is derived from AgDev and CEDev, with additional
 AgonDev-specific implementations and modifications.
@@ -32,7 +32,7 @@ LICENSES/LGPL-3.0.txt.
 - Project: https://github.com/charlesnicholson/nanoprintf
 - License: Unlicense OR 0BSD
 
-For redistribution, AGONOIDS selects the 0BSD license.
+This component is not linked into AGONOIDS 0.1.1. For reference, the 0BSD option is documented here.
 The original license text and copyright notice are provided
 in LICENSES/0BSD-nanoprintf.txt.
 
@@ -41,8 +41,17 @@ in LICENSES/0BSD-nanoprintf.txt.
 The AgonDev runtime includes lgamma and tgamma implementations
 identified as public domain in their source files.
 
-The original source comments and references are preserved
-in the corresponding runtime source.
+These implementations are not linked into AGONOIDS 0.1.1.
+
+## Startup code
+
+`crt0.src` by Paul Cawte adapts CE Toolchain startup code and
+parts of Dean Belfield's `init.asm` (2023). The latter is
+released under zlib terms, as stated in the upstream README.
+The original notice (Copyright (c) 1984-2000 R.T. Russell)
+is preserved in LICENSES/Zlib-agon-bbc-basic-adl.txt.
+
+https://github.com/breakintoprogram/agon-bbc-basic-adl
 
 ## Zilog runtime components
 
@@ -62,14 +71,20 @@ for these components are currently being clarified.
 
 ## Binary distribution
 
-Public distribution of precompiled AGONOIDS binaries
-remains pending completion of the third-party licensing
-review.
+The 0.1.1 linker-map review found no known Zilog copyright-marked
+objects among 105 runtime archive members. This is not a
+comprehensive provenance audit.
 
-Binary distributions will include the applicable license
-texts and copyright notices. Corresponding application
-and runtime source code, including the build files needed
-to rebuild and relink the application, will be provided.
+Binary distributions include applicable license texts and notices.
+Corresponding application source and build files are available at
+https://github.com/to-pse/agonoids/tree/v0.1.1
+
+Unmodified runtime source and build files are available at
+https://github.com/AgonPlatform/agondev/tree/6d22823679b8d0efadc62e47b75fa669fd8ace0b
+
+Recipients may rebuild the runtime and relink the application.
+Verify continued availability and completeness of these sources
+before publication.
 
 ## Development tools
 

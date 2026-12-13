@@ -1,4 +1,4 @@
-# AGONOIDS – engineering handover (0.1.0, 2026-12-13)
+# AGONOIDS – engineering handover (0.1.1, 2026-12-13)
 
 ## Project scope
 Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0 is the initial public source baseline. Single-player gameplay supports keyboard and selectable Atari-compatible joystick input. Gameplay and UI use vector graphics, with optional raster diagnostics. The game requires standard VDP firmware. Planned modes include cooperative and competitive local multiplayer.
@@ -20,7 +20,7 @@ Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0
 Left/right rotate, up thrust, fire or space shoots, down activates hyperspace. MOS keyboard bitmap (`vdp_getKeyMap`) is sampled on the simulation tick. Keyboard and selected joystick share a five-bit action mask. Space has a separate start edge; either joystick can select its port by firing at the title screen.
 
 ## Rendering and vector font
-Mode 129: 640x480, four colours, double buffered. Palette black/grey/white/red. Commands accumulate in a 4096-byte buffer; clear, draw, then VDU 23,0,C3 swap. Reusable VDP buffers: rocks 5000–5008; ships/flames 5010–5137; UFO 5140–5141; HUD ship 5142; glyphs from 5200. Geometry is generated at startup.
+Mode 129: 640x480, four colours, double buffered. Palette black/grey/white/red. Commands accumulate in a 4096-byte buffer; clear, draw, then VDU 23,0,C3 swap. Reusable VDP buffers: rocks 5000–5008; ships/flames 5010–5137; UFO 5140–5141; HUD ship 5142; glyphs from 5200. Precomputed rock, ship and flame geometry is uploaded at startup.
 
 `src/vectorfont.c` implements a custom stroke font on a 4x6 grid with sizes 12, 20, 32 and 48. Supported characters are uppercase A–Z, digits 0–9, space and punctuation (`.-!?*/:^&`). Unsupported characters map to `?`. Glyphs use reusable per-size VDP buffers initialized at startup. `vectorfont_width()` supports text alignment. UI coordinates are top-origin.
 
@@ -58,13 +58,16 @@ These are synthetic loads, not game object limits. Emulator results not a substi
 `--diag` uses cached raster text (VDU 5, graphics cursor, VDU 4 restore) at the bottom of each back buffer. One snapshot per ~120 MOS ticks. Reports estimated submission FPS, minimum interval FPS, active rocks/shots/particles/UFO/enemy shots and peak gameplay command bytes (including swap, excluding diagnostic/audio traffic). Counts are snapshots, not averages. Diagnostics disabled: no extra timing/reporting. CPU/VDP split and line counts are outside the diagnostic scope; accurate profiling requires finer timing and buffer accounting.
 
 ## Validation
-Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions. Full regression, dedicated emulator keyboard validation, benchmark reruns and verification of the exact 0.1.0 release build remain outstanding. See `tests/README.md` for the manual checklist. Verify diagnostics on/off, raster placement, thrust press/release/repress, sustained thrust, hyperspace/death/exit, sound off, simultaneous sound effects, highscores and menu transitions.
+Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions. Version 0.1.1 gameplay was tested in the emulator and on Console8. Full checklist regression and benchmark reruns are not recorded. See `tests/README.md` for the manual checklist. Verify diagnostics on/off, raster placement, thrust press/release/repress, sustained thrust, hyperspace/death/exit, sound off, simultaneous sound effects, highscores and menu transitions.
 
 ## Design rationale
 - Q8 fixed-point simulation keeps per-tick arithmetic inexpensive on the eZ80. Precomputed direction vectors and resident VDP geometry avoid repeated trigonometry and geometry transmission during gameplay.
 - Mode 129 combines double buffering with a four-colour palette and a measured hardware workload budget. Standard MOS/VDP firmware keeps deployment independent of custom firmware.
 - Fixed simulation steps separate gameplay speed from submission rate; bounded catch-up limits recovery work after stalls. Separate attract-mode randomness preserves gameplay seed semantics.
 - Separate input, audio, font, options and persistence responsibilities where practical; the main state machine coordinates their lifetimes.
+
+## Integer geometry
+`include/geometry_tables.h` contains generated int8_t path coordinates and int16_t direction vectors. Regenerate with `python3 scripts/generate_geometry.py`; verify with `--check`. Cardinal directions are exact; other coordinates truncate toward zero. Small differences from the old target floating-point approximation are possible. Buffer IDs, point counts and simulation arithmetic are unchanged. The target build and linker-map comparison succeeded.
 
 ## Architectural invariants
 - Preserve standard firmware compatibility, the reference mode and top-origin pixel coordinates unless a deliberate architecture decision specifies otherwise.
@@ -79,7 +82,7 @@ Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions.
 2. Define scope, expected behavior, resource budgets and acceptance checks. Prefer small, isolated implementation steps.
 3. Build with the reference toolchain; run the manual regression checklist on emulator and real hardware where practical. Record target versions, options, results and untested cases.
 4. For rendering or timing work, repeat representative benchmarks and compare calibrated submission rates, command sizes and gameplay behavior. Do not infer hardware performance solely from emulator results.
-5. Keep this document and relevant reference notes aligned with the current implementation. Keep release history separate from technical reference material and private environment details outside tracked files. Preserve license notices and source-only distribution until the runtime review is resolved.
+5. Keep this document and relevant reference notes aligned with the current implementation. Keep release history separate from technical reference material and private environment details outside tracked files. Preserve license notices and repeat the runtime review when dependencies change.
 
 ## Roadmap
 - Implement cooperative and competitive two-player modes using standard firmware; revisit object budgets and separate inputs/sound.
@@ -87,6 +90,12 @@ Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions.
 - Keep physics timing independent of rendering as far as practical. Central gravity/singularity is outside the planned scope.
 - Maintain benchmark sources in `benchmarks/` and distinguish measured from estimated rates.
 
-## Licensing and release gate
+## Licensing and release workflow
 
-Project-authored material is GPL-3.0-or-later; see LICENSE and README.md. Preserve existing third-party notices and verify provenance before licensing any imported material. The AgonDev maintainer has confirmed LGPL-3.0 licensing for the runtime. Agondev v0.23 corresponds to commit 6d22823679b8d0efadc62e47b75fa669fd8ace0b. All runtime components are built into libagon.a. The LGPL-3.0 and nanoprintf 0BSD license texts are provided in LICENSES/. Redistribution permissions for Zilog-derived components remain under review. See THIRD-PARTY-NOTICES.md. Public binary distribution remains blocked until the provenance review, corresponding-source packaging, runtime rebuild, relinking validation and applicable copyright notice requirements are resolved. Version 0.1.0 uses Semantic Versioning; the release tag is v0.1.0.
+Project-authored material is GPL-3.0-or-later. The AgonDev maintainer confirmed LGPL-3.0 for the runtime. See THIRD-PARTY-NOTICES.md for upstream provenance, zlib startup code and remaining limitations. The v0.23 revision is 6d22823679b8d0efadc62e47b75fa669fd8ace0b. The release script checks the installed version path, upstream tag and linker map; these checks do not prove complete provenance or binary/source identity.
+
+Run `./scripts/release.sh` with an agondev source checkout at `../agondev-license-review` (override with `AGONDEV_SOURCE`). It clean-builds and creates the binary ZIP and SHA-256 file in ignored `dist/`. Verify source availability, completeness, relinking instructions and applicable notices before publishing. The ZIP references upstream source rather than redistributing it. Publish the matching application source tag and binary assets manually. Keep v0.1.0 unchanged.
+
+## Integer-only runtime dependencies
+
+Bounded integer text formatting replaces printf-family calls. The local eZ80 ADL `__setflag` helper is 12 bytes; the original Zilog implementation was inspected before writing the alternative, so this is not a clean-room implementation. The dedicated test passed 256 flag/register probes and 243 comparison cases in the emulator. Console8 operation was reported successful; a separate hardware test count was not recorded. Highscore persistence was verified in the emulator. The linker map lists 105 runtime members, none matching the known Zilog copyright-marked objects or nanoprintf. Binary size decreased from 42340 to 34790 bytes (17.8%).
