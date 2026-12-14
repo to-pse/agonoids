@@ -57,8 +57,8 @@ static void fence(void){vdp_flush_drawing_commands();vdp_request_pixel_colour(0,
 #define NR 28
 #define NS 4
 #define NP 16
-typedef struct {int32_t x,y; int16_t vx,vy; uint8_t life,kind,variant;} Body;
-typedef struct {Body b; uint8_t angle,cool,thrust,shield;} Ship;
+static AutoPilot autopilot;
+static bool auto_used, auto_key_down;
 static Body rocks[NR],shots[NS],parts[NP];
 static Ship ships[2];
 static Body ufo, enemy[NU];
@@ -85,9 +85,9 @@ static void move(Body *b){b->x+=b->vx;b->y+=b->vy;if(b->x<0)b->x+=W;if(b->x>=W)b
 static int hit(const Body *a,const Body *b,int r){int x=(int)((a->x-b->x)/Q),y=(int)((a->y-b->y)/Q);if(x>320)x-=640;if(x< -320)x+=640;if(y>240)y-=480;if(y< -240)y+=480;if(x>r||x< -r||y>r||y< -r)return 0;return x*x+y*y<=r*r;}
 static void spawn(int k,int32_t x,int32_t y){for(int i=0;i<NR;i++)if(!rocks[i].life){Body *b=&rocks[i];*b=(Body){x,y,randrange(401)-200,randrange(401)-200,1,k};b->variant=randrange(3);if(!b->vx&&!b->vy)b->vx=100;return;}}
 static void burst(int32_t x,int32_t y){int n=0;for(int i=0;i<NP&&n<6;i++)if(!parts[i].life){parts[i]=(Body){x,y,randrange(1001)-500,randrange(1001)-500,20,0};n++;}}
-static void respawn(int i){if(options.sound)sound_thrust_stop(i);hyper_ticks=hyper_cool=0;ships[i]=(Ship){.b={.x=320L*Q,.y=240L*Q,.life=1},.angle=0,.shield=120};}
+static void respawn(int i){auto_reset(&autopilot);if(options.sound)sound_thrust_stop(i);hyper_ticks=hyper_cool=0;ships[i]=(Ship){.b={.x=320L*Q,.y=240L*Q,.life=1},.angle=0,.shield=120};}
 static void wave(void){unsigned n=level>4?10:2+2*level;wave_mass=n*4;for(unsigned i=0;i<n;i++)spawn(0,(40L+i*57L)*Q,(i&1?420L:50L)*Q);}
-static void newgame(void){ufo_audio_stop();if(options.sound)sound_pulse_stop();for(int i=0;i<NR;i++)rocks[i].life=0;for(int i=0;i<NS;i++)shots[i].life=0;for(int i=0;i<NP;i++)parts[i].life=0;memset(&ufo,0,sizeof ufo);memset(enemy,0,sizeof enemy);ufo_wait=900;score=0;bonus=10000;lives=options.lives;level=options.start_wave;if(options.seed_set)rng=options.seed;over=0;released=0;hyper_down=0;respawn(0);wave();}
+static void newgame(void){auto_used=options.auto_mode!=AUTO_OFF;ufo_audio_stop();if(options.sound)sound_pulse_stop();for(int i=0;i<NR;i++)rocks[i].life=0;for(int i=0;i<NS;i++)shots[i].life=0;for(int i=0;i<NP;i++)parts[i].life=0;memset(&ufo,0,sizeof ufo);memset(enemy,0,sizeof enemy);ufo_wait=900;score=0;bonus=10000;lives=options.lives;level=options.start_wave;if(options.seed_set)rng=options.seed;over=0;released=0;hyper_down=0;respawn(0);wave();}
 /* Q8 velocity, rounded toward zero; minimum decay avoids residual drift. */
 static int16_t damp(int16_t v){int m=v<0?-v:v;int d=(m+127)/200;if(!d&&m)d=1;return v<0?-(m-d):m-d;}
 static void award(unsigned points){score+=points;if(score>=bonus){lives++;bonus+=10000;if(options.sound)sound_extra_life();}}
@@ -134,7 +134,7 @@ static void update(unsigned bmask){
 }
 /* Diagnostic snapshot: cached raster text, sampled once per reporting interval.
  * VDU 5 draws bitmap glyphs at graphics cursor; VDU 4 restores text mode. */
-static char diag_text[80];
+static char diag_text[96];
 static unsigned diag_min=0,diag_peak_bytes=0;
 static void diag_report(unsigned fps10){
  unsigned a=0,b=0,c=0,d=0;
@@ -143,7 +143,7 @@ static void diag_report(unsigned fps10){
  for(int i=0;i<NP;i++)c+=!!parts[i].life;
  for(int i=0;i<NU;i++)d+=!!enemy[i].life;
  if(!diag_min||fps10<diag_min)diag_min=fps10;
- {TextFormat tf; text_begin(&tf,diag_text,sizeof diag_text);text_add(&tf,"FPS ");text_uint(&tf,(unsigned long)(fps10/10),0,' ');text_add(&tf,".");text_uint(&tf,(unsigned long)(fps10%10),0,' ');text_add(&tf," MIN ");text_uint(&tf,(unsigned long)(diag_min/10),0,' ');text_add(&tf,".");text_uint(&tf,(unsigned long)(diag_min%10),0,' ');text_add(&tf," A");text_uint(&tf,(unsigned long)(a),0,' ');text_add(&tf," S");text_uint(&tf,(unsigned long)(b),0,' ');text_add(&tf," P");text_uint(&tf,(unsigned long)(c),0,' ');text_add(&tf," U");text_uint(&tf,(unsigned long)((unsigned)!!ufo.life),0,' ');text_add(&tf," E");text_uint(&tf,(unsigned long)(d),0,' ');text_add(&tf," TXMAX ");text_uint(&tf,(unsigned long)(diag_peak_bytes),0,' ');}
+ {TextFormat tf; text_begin(&tf,diag_text,sizeof diag_text);text_add(&tf,"FPS ");text_uint(&tf,(unsigned long)(fps10/10),0,' ');text_add(&tf,".");text_uint(&tf,(unsigned long)(fps10%10),0,' ');text_add(&tf," MIN ");text_uint(&tf,(unsigned long)(diag_min/10),0,' ');text_add(&tf,".");text_uint(&tf,(unsigned long)(diag_min%10),0,' ');text_add(&tf," A");text_uint(&tf,(unsigned long)(a),0,' ');text_add(&tf," S");text_uint(&tf,(unsigned long)(b),0,' ');text_add(&tf," P");text_uint(&tf,(unsigned long)(c),0,' ');text_add(&tf," U");text_uint(&tf,(unsigned long)((unsigned)!!ufo.life),0,' ');text_add(&tf," E");text_uint(&tf,(unsigned long)(d),0,' ');text_add(&tf," TXMAX ");text_uint(&tf,(unsigned long)(diag_peak_bytes),0,' ');text_add(&tf,options.auto_mode==AUTO_FIRE?" AUTO FIRE":" AUTO OFF");}
  diag_peak_bytes=0;
 }
 static unsigned render(void){uint8_t *p=cmd;*p++=16;p=colour(p,1);for(int i=0;i<NR;i++)if(rocks[i].life){p=object(p,BASE+rocks[i].kind*3+rocks[i].variant,rocks[i].x/Q,rocks[i].y/Q);}for(int i=0;i<1;i++){Ship *s=&ships[i];p=colour(p,2+i);if(!over&&!hyper_ticks&&(!s->shield||(s->shield&8))){p=object(p,SHIP+s->angle,s->b.x/Q,s->b.y/Q);if(s->thrust)p=object(p,SHIP+64+s->angle,s->b.x/Q,s->b.y/Q);}for(int k=0;k<NS;k++)if(shots[k].life&&shots[k].kind==i){p=plot(p,4,shots[k].x/Q,shots[k].y/Q);p=plot(p,1,2,1);}}p=colour(p,1);for(int i=0;i<NP;i++)if(parts[i].life){p=plot(p,4,parts[i].x/Q,parts[i].y/Q);p=plot(p,1,1,1);}p=colour(p,3);if(ufo.life)p=object(p,UFO+ufo.kind,ufo.x/Q,ufo.y/Q);for(int i=0;i<NU;i++)if(enemy[i].life){p=plot(p,4,enemy[i].x/Q,enemy[i].y/Q);p=plot(p,1,2,1);}/* Vector HUD: compact, fixed positions, no bitmap text. */
@@ -195,11 +195,15 @@ static void enter(int state){if(state!=PLAY){ufo_audio_stop();if(options.sound){
 static void arcade_tick(uint16_t j){unsigned keys=keyboard_buttons();unsigned fire=fire_ports(j)|((keys&16)?4:0),fire_edge=fire&~previous_fire;previous_fire=fire;
  if(screen==TITLE||screen==SCORES){if(fire_edge&3)active_port=(fire_edge&1)?1:2;}
  j=selected_joystick(j);unsigned b=buttons(j)|keys,edge=b&~previous;previous=b;age++;
- if(screen==PLAY){update(b);if(options.sound){if(over||hyper_ticks)sound_thrust_stop(0);else sound_thrust(0,ships[0].thrust);}if(over)enter(GAMEOVER);return;}
+ /* BBC INKEY A = -66: bitmap index 65, byte 8, bit 1. */
+ bool a_down=(vdp_getKeyMap(8)&2)!=0;
+ if(screen==PLAY&&a_down&&!auto_key_down){options.auto_mode=options.auto_mode==AUTO_OFF?AUTO_FIRE:AUTO_OFF;if(options.auto_mode!=AUTO_OFF)auto_used=true;auto_reset(&autopilot);}
+ auto_key_down=a_down;
+ if(screen==PLAY){if(options.auto_mode==AUTO_FIRE){auto_used=true;if(!hyper_ticks)b=auto_fire(&autopilot,&ships[0],rocks,NR,&ufo,b,dx,dy);else b=0;}update(b);if(options.sound){if(over||hyper_ticks)sound_thrust_stop(0);else sound_thrust(0,ships[0].thrust);}if(over)enter(GAMEOVER);return;}
  if(options.sound)sound_tick();
  if(screen==TITLE)for(int i=0;i<TITLE_ROCKS;i++)move(&title_rocks[i]);
  if(screen==TITLE||screen==SCORES){if(fire_edge){newgame();save_failed=0;enter(PLAY);}else if(age>=480)enter(screen==TITLE?SCORES:TITLE);return;}
- if(screen==GAMEOVER){if(age>=120){if(options.highscore&&hs_rank(score)>=0){position=0;memcpy(initials,"AAA",4);initials_idle=0;enter(INITIALS);}else enter(SCORES);}return;}
+ if(screen==GAMEOVER){if(age>=120){if(options.highscore&&!auto_used&&hs_rank(score)>=0){position=0;memcpy(initials,"AAA",4);initials_idle=0;enter(INITIALS);}else enter(SCORES);}return;}
  unsigned dir=b&15;if(dir!=repeat_dir){repeat_dir=dir;repeat_age=0;}else if(dir){repeat_age++;if(repeat_age>=18&&(repeat_age-18)%5==0)edge|=dir;}
  if(edge&31)initials_idle=0;else initials_idle++;
  if(edge&4)position=(position+2)%3;if(edge&8)position=(position+1)%3;

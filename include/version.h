@@ -4,5 +4,5 @@
 
 #ifndef AGONOIDS_VERSION_H
 #define AGONOIDS_VERSION_H
-#define AGONOIDS_VERSION "0.1.1"
+#define AGONOIDS_VERSION "0.2.0"
 #endif

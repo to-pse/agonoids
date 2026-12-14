@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (in development)
+
+- Add experimental automatic aiming and firing, A toggle and --auto=fire.
+- Suppress highscore entry for any game using automation.
+
 ## 0.1.1
 
 - Replace startup floating-point geometry and direction calculations with generated integer tables.

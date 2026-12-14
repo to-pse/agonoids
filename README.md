@@ -55,3 +55,5 @@ Binary releases include license texts and notices. Corresponding application sou
 Version 0.1.1 uses precomputed integer geometry and direction tables. Python 3 is only needed to regenerate them (`python3 scripts/generate_geometry.py`); the normal build uses the checked-in header.
 
 Users can build AGONOIDS themselves using agondev v0.23 and the build instructions provided above.
+
+Experimental development mode: `A` toggles automatic aiming and firing during play. `--auto=fire` selects it at startup; thrust and hyperspace remain manual. Any use of automation disqualifies the current game from highscores. The mode is shown only in `--diag`.
