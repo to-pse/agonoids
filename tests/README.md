@@ -1,6 +1,8 @@
-# Manual smoke tests
+# Regression tests
 
-The release uses manual regression checks; no automated test suite is included. Run on both emulator and real Console8 where practical.
+The project includes host-side C tests for autopilot and text formatting, and a target-side [setflag regression suite](setflag/README.md). Manual gameplay checks remain necessary. Run on both emulator and real Console8 where practical.
+
+## Manual smoke tests
 
 - Build and launch; verify title version, both joystick ports and highscore screen.
 - Check rotation, thrust, fire, hyperspace, death and game over. Verify title credits, vector text alignment and reserve-life icons.

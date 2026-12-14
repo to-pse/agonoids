@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (in development)
+## 0.2.0
 
 - Add experimental EVADE, FIRE and FULL autopilot modes, A cycling and --auto selection.
 - Add FAST, RELAXED and SLOW autopilot timing profiles, T cycle and --auto-timing selection.
@@ -9,6 +9,10 @@
 - Add continuous command-line auto play with complete startup option restoration on restart.
 - Add D key to toggle diagnostics at runtime.
 - Suppress highscore entry for any game using automation.
+- Replace the signed-comparison helper with an independently developed MIT-licensed 12-byte implementation; license its project-owned regression tests under MIT.
+- Validate revision 003 with 499 regression cases on emulator and Console8; confirm identical helper objects in game and test.
+- Review 106 linked runtime members, including the sole new member `bshru.o`; no known Zilog objects or nanoprintf linked.
+- Include the MIT license in binary release packaging.
 
 ## 0.1.1
 

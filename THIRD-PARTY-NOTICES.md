@@ -43,15 +43,23 @@ notices from Zilog, Inc., dating from 1987 to 2008.
 Their licensing provenance and redistribution permissions
 have not been conclusively established.
 
-The AGONOIDS 0.1.1 linker-map review found no known Zilog
-copyright-marked objects among 105 runtime archive members.
+The AGONOIDS 0.2.0 linker-map review found no known Zilog
+copyright-marked objects or nanoprintf among 106 runtime archive members.
+The sole added member compared with 0.1.1, bshru.o, was reviewed
+against CEDev source and history.
 This is not a comprehensive provenance audit.
+
+## MIT-licensed project component
+
+The independently developed `src/setflag.asm` and project-owned
+regression test files in `tests/setflag/` are licensed under MIT.
+Copyright (c) 2026 Tobias Erichsen. See LICENSES/MIT.txt and CLEANROOM.md.
 
 ## Binary distribution
 
 Binary distributions include applicable license texts and notices.
 Corresponding application source and build files are available at
-https://github.com/to-pse/agonoids/tree/v0.1.1
+https://github.com/to-pse/agonoids/tree/v0.2.0
 
 Unmodified runtime source and build files are available at
 https://github.com/AgonPlatform/agondev/tree/6d22823679b8d0efadc62e47b75fa669fd8ace0b

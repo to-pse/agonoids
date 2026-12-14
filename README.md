@@ -1,4 +1,4 @@
-# AGONOIDS 0.1.1
+# AGONOIDS 0.2.0
 
 Original vector arcade space game for Agon Console8. Native eZ80 C, existing VDP firmware, Atari joystick and keyboard controls.
 
@@ -28,9 +28,31 @@ Build with agondev 0.23: `make`. Copy `bin/agonoids.bin` to SD; load and run fro
 - Dynamic background pulse (110/146 Hz triangle, channel 9), thrust and arcade sound effects.
 - Shared version definition in `include/version.h` for title screen and CLI.
 
+## Autopilot and demonstrations
+
+Press A during gameplay to cycle OFF, EVADE (automatic flight without firing), FIRE (automatic aim and fire, manual thrust and hyperspace), and FULL (combined flight and fire). Any use of automation disqualifies that game from highscores, even if subsequently disabled.
+
+Press T to cycle timing profiles:
+
+| Profile | Planning rate (nominal) | Automatic shot interval | Steering |
+| --- | ---: | ---: | --- |
+| FAST | 10 Hz | 10 ticks | Every tick |
+| RELAXED (default) | 3 Hz | 15 ticks | Every second tick |
+| SLOW | 2 Hz | 30 ticks | Every third tick |
+
+Emergency avoidance can bypass steering limits. Press D to toggle diagnostics; the automation mode and timing profile are visible only with diagnostics enabled.
+
+For continuous demonstrations, load the game in MOS and run:
+
+```text
+RUN --auto=full --auto-timing=relaxed
+```
+
+A non-OFF startup mode skips the title and restarts automatically after the two-second GAME OVER display. Each restart restores the original command-line options; an explicit seed is reapplied, otherwise the gameplay PRNG continues. Escape exits. Use `--auto=off|evade|fire|full` and `--auto-timing=fast|relaxed|slow` to select startup settings.
+
 ## Release and development
 
-0.1.0 was the first public source-only release, using Semantic Versioning. Version 0.1.1 introduces binary distribution and integer-only runtime dependencies. Gameplay was tested in the emulator and on Console8; exhaustive regression is not claimed. Local multiplayer is the next planned feature milestone (0.2.0).
+Version 0.2.0 adds autopilot, continuous demonstrations and an independently developed MIT-licensed signed-comparison helper. New highscore entries are highlighted in red during their first table visit. Gameplay has been smoke-tested on Console8; exhaustive regression is not claimed. Cooperative multiplayer is planned for 0.3.0 and competitive multiplayer for 0.4.0.
 
 See [HANDOVER.md](HANDOVER.md) for architecture, hardware, empirical benchmarks and next steps, [benchmarks](benchmarks/README.md) for reproducible experiments and [manual tests](tests/README.md) for regression checks.
 
@@ -44,7 +66,9 @@ AGONOIDS is an independent open-source project and is not affiliated with or end
 
 Copyright (C) 2026 Tobias Erichsen.
 
-AGONOIDS project-authored source code, build files, benchmarks, tests and documentation are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). This program is distributed without any warranty, to the extent permitted by applicable law.
+Except for the MIT-licensed helper `src/setflag.asm` and the project-owned regression test files in `tests/setflag/`, AGONOIDS project-authored source code, build files, benchmarks, tests and documentation are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). This program is distributed without any warranty, to the extent permitted by applicable law.
+
+The MIT license is in [LICENSES/MIT.txt](LICENSES/MIT.txt); see [CLEANROOM.md](CLEANROOM.md) for the independent development process.
 
 Third-party components retain their own licenses. The AgonDev maintainer has confirmed LGPL-3.0 licensing for the runtime, with the provenance qualifications documented in the notices. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [LICENSES](LICENSES/) for details.
 
@@ -52,10 +76,6 @@ Third-party components retain their own licenses. The AgonDev maintainer has con
 
 Binary releases include license texts and notices. Corresponding application source and build files are available at the matching release tag; the unmodified runtime source and build files are available at [AgonDev v0.23](https://github.com/AgonPlatform/agondev/tree/v0.23). See the third-party notices for the pinned revision and provenance limitations. Recipients may rebuild the runtime and relink the game against it.
 
-Version 0.1.1 uses precomputed integer geometry and direction tables. Python 3 is only needed to regenerate them (`python3 scripts/generate_geometry.py`); the normal build uses the checked-in header.
+The game uses precomputed integer geometry and direction tables. Python 3 is only needed to regenerate them (`python3 scripts/generate_geometry.py`); the normal build uses the checked-in header.
 
 Users can build AGONOIDS themselves using agondev v0.23 and the build instructions provided above.
-
-Experimental development modes: `A` cycles OFF, EVADE, FIRE and FULL during play. Use `--auto=off|evade|fire|full` to select the initial mode. EVADE flies without firing; FIRE aims and fires with manual thrust and hyperspace; FULL combines both. Any use of automation disqualifies the current game from highscores. The mode is shown only in `--diag`. `T` cycles FAST (10 Hz), RELAXED (3 Hz, default) and SLOW (2 Hz); `--auto-timing=fast|relaxed|slow` selects the initial profile. RELAXED limits automatic shots to one per 15 simulation ticks (250 ms nominal). Relaxed steering uses alternate turn ticks and a 20-tick reversal lock; imminent collision avoidance bypasses both. SLOW uses a 30-tick shot cooldown, one turn tick in three and a 30-tick reversal lock. A newly inserted highscore row is red for its first table visit only.
-
-`D` toggles diagnostics at runtime. A non-OFF command-line `--auto` skips the title and automatically starts a new game after the two-second GAME OVER display. Each automatic restart restores all original command-line options (including diagnostics, mode and timing); an explicit seed is reapplied, otherwise the gameplay PRNG continues. Escape exits normally.

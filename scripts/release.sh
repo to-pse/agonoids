@@ -14,7 +14,7 @@ prefix=$(agondev-config --prefix)
 upstream=${AGONDEV_SOURCE:-../agondev-license-review}
 revision=6d22823679b8d0efadc62e47b75fa669fd8ace0b
 [[ $(git -C "$upstream" rev-parse v0.23) == "$revision" ]] || fail 'Unexpected upstream tag revision'
-for f in LICENSE LICENSES/LGPL-3.0.txt LICENSES/Zlib-agon-bbc-basic-adl.txt; do
+for f in LICENSE LICENSES/MIT.txt LICENSES/LGPL-3.0.txt LICENSES/Zlib-agon-bbc-basic-adl.txt; do
     [[ -s $f ]] || fail "Missing $f"
 done
 make clean
@@ -42,6 +42,7 @@ root = 'agonoids-doc/'
 readme = f'''AGONOIDS {v}
 Copyright (C) 2026 Tobias Erichsen
 GPL-3.0-or-later; no warranty.
+The local signed-comparison helper is MIT-licensed.
 
 Copy agonoids.bin to the SD card. In MOS:
   LOAD /agonoids.bin
@@ -68,9 +69,12 @@ https://github.com/pcawte/AgDev
 https://github.com/CE-Programming/toolchain
 
 Startup code (crt0.src): Paul Cawte, adapted from CE Toolchain
-and init.asm by Dean Belfield (2023), under zlib terms.
+and init.asm by Dean Belfield (2023). The latter is under zlib terms.
 https://github.com/breakintoprogram/agon-bbc-basic-adl
 See LICENSES/Zlib-agon-bbc-basic-adl.txt for the original notice.
+
+Local signed-comparison helper (src/setflag.asm):
+Copyright (c) 2026 Tobias Erichsen; MIT. See LICENSES/MIT.txt.
 
 Known Zilog copyright-marked runtime objects and nanoprintf
 are not linked into this release, as checked against the linker map.
@@ -86,7 +90,7 @@ try:
         z.write('bin/agonoids.bin','agonoids.bin')
         z.writestr(root+'README.txt',readme)
         z.writestr(root+'THIRD-PARTY-NOTICES.txt',notices)
-        for src,dst in [('LICENSE','GPL-3.0.txt'),('LICENSES/LGPL-3.0.txt','LGPL-3.0.txt'),('LICENSES/Zlib-agon-bbc-basic-adl.txt','Zlib-agon-bbc-basic-adl.txt')]:
+        for src,dst in [('LICENSE','GPL-3.0.txt'),('LICENSES/MIT.txt','MIT.txt'),('LICENSES/LGPL-3.0.txt','LGPL-3.0.txt'),('LICENSES/Zlib-agon-bbc-basic-adl.txt','Zlib-agon-bbc-basic-adl.txt')]:
             z.write(src,root+'LICENSES/'+dst)
     os.replace(tmp,f'dist/agonoids-{v}.zip')
 finally:

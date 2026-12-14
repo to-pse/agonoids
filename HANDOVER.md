@@ -1,4 +1,4 @@
-# AGONOIDS – engineering handover (0.1.1, 2026-12-13)
+# AGONOIDS – engineering handover (0.2.0, 2026-12-14)
 
 ## Project scope
 Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0 is the initial public source baseline. Single-player gameplay supports keyboard and selectable Atari-compatible joystick input. Gameplay and UI use vector graphics, with optional raster diagnostics. The game requires standard VDP firmware. Planned modes include cooperative and competitive local multiplayer.
@@ -58,7 +58,7 @@ These are synthetic loads, not game object limits. Emulator results not a substi
 `--diag` uses cached raster text (VDU 5, graphics cursor, VDU 4 restore) at the bottom of each back buffer. One snapshot per ~120 MOS ticks. Reports estimated submission FPS, minimum interval FPS, active rocks/shots/particles/UFO/enemy shots and peak gameplay command bytes (including swap, excluding diagnostic/audio traffic). Counts are snapshots, not averages. Diagnostics disabled: no extra timing/reporting. CPU/VDP split and line counts are outside the diagnostic scope; accurate profiling requires finer timing and buffer accounting.
 
 ## Validation
-Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions. Version 0.1.1 gameplay was tested in the emulator and on Console8. Full checklist regression and benchmark reruns are not recorded. See `tests/README.md` for the manual checklist. Verify diagnostics on/off, raster placement, thrust press/release/repress, sustained thrust, hyperspace/death/exit, sound off, simultaneous sound effects, highscores and menu transitions.
+Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions. Version 0.2.0 gameplay was reported working on Console8. The revision 003 helper passed its 499-case regression suite in the emulator and on Console8. Full checklist regression and benchmark reruns are not recorded. See `tests/README.md` for the manual checklist. Verify diagnostics on/off, raster placement, thrust press/release/repress, sustained thrust, hyperspace/death/exit, sound off, simultaneous sound effects, highscores and menu transitions.
 
 ## Design rationale
 - Q8 fixed-point simulation keeps per-tick arithmetic inexpensive on the eZ80. Precomputed direction vectors and resident VDP geometry avoid repeated trigonometry and geometry transmission during gameplay.
@@ -85,20 +85,22 @@ Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions.
 5. Keep this document and relevant reference notes aligned with the current implementation. Keep release history separate from technical reference material and private environment details outside tracked files. Preserve license notices and repeat the runtime review when dependencies change.
 
 ## Roadmap
-- Implement cooperative and competitive two-player modes using standard firmware; revisit object budgets and separate inputs/sound.
+- 0.3.0: cooperative two-player mode; 0.4.0: competitive two-player mode. Use standard firmware; revisit object budgets and separate inputs/sound.
 - Consider HUD caching, particle budgets and small rock geometry if measurements justify optimization.
 - Keep physics timing independent of rendering as far as practical. Central gravity/singularity is outside the planned scope.
 - Maintain benchmark sources in `benchmarks/` and distinguish measured from estimated rates.
 
 ## Licensing and release workflow
 
-Project-authored material is GPL-3.0-or-later. The AgonDev maintainer confirmed LGPL-3.0 for the runtime. See THIRD-PARTY-NOTICES.md for upstream provenance, zlib startup code and remaining limitations. The v0.23 revision is 6d22823679b8d0efadc62e47b75fa669fd8ace0b. The release script checks the installed version path, upstream tag and linker map; these checks do not prove complete provenance or binary/source identity.
+Project-authored material is GPL-3.0-or-later except the MIT-licensed `src/setflag.asm` and project-owned regression test files in `tests/setflag/`. See CLEANROOM.md and LICENSES/MIT.txt. The AgonDev maintainer confirmed LGPL-3.0 for the runtime. See THIRD-PARTY-NOTICES.md for upstream provenance, zlib startup code and remaining limitations. The v0.23 revision is 6d22823679b8d0efadc62e47b75fa669fd8ace0b. The release script checks the installed version path, upstream tag and linker map; these checks do not prove complete provenance or binary/source identity.
 
 Run `./scripts/release.sh` with an agondev source checkout at `../agondev-license-review` (override with `AGONDEV_SOURCE`). It clean-builds and creates the binary ZIP and SHA-256 file in ignored `dist/`. Verify source availability, completeness, relinking instructions and applicable notices before publishing. The ZIP references upstream source rather than redistributing it. Publish the matching application source tag and binary assets manually. Keep v0.1.0 unchanged.
 
 ## Integer-only runtime dependencies
 
-Bounded integer text formatting replaces printf-family calls. The local eZ80 ADL `__setflag` helper is 12 bytes; the original Zilog implementation was inspected before writing the alternative, so this is not a clean-room implementation. The dedicated test passed 256 flag/register probes and 243 comparison cases in the emulator. Console8 operation was reported successful; a separate hardware test count was not recorded. Highscore persistence was verified in the emulator. The linker map lists 105 runtime members, none matching the known Zilog copyright-marked objects or nanoprintf. Binary size decreased from 42340 to 34790 bytes (17.8%).
+Bounded integer text formatting replaces printf-family calls. The current eZ80 ADL `__setflag` helper (independent LLM iteration 2, regression revision 003) is MIT-licensed. It occupies 12 bytes in `.text.__setflag`, with no DATA or BSS allocation. The dedicated test passed 256 flag/register probes and 243 comparison cases in both emulator and Console8. The game and test helper source and object files were confirmed identical. See CLEANROOM.md for the development process and tests/setflag/README.md for test coverage.
+
+The 0.2.0 linker map lists 106 runtime members, none matching known Zilog copyright-marked objects or nanoprintf. Compared with 0.1.1, the sole added member is `bshru.o`, from `src/lib/libclang/bshru.src`. Its instruction sequence matches CEDev `src/crt/bshru.src`; CEDev commit `1580ad132665156b83ca9210821e407f92293b95` documents the 2021 optimization by Zachary Wassall. No conflicting license notice was identified in the inspected source. This review is not a comprehensive provenance audit.
 
 ## Autopilot development modes
 
