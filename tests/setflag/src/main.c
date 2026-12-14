@@ -1,5 +1,5 @@
 /* Copyright (C) 2026 Tobias Erichsen
- * SPDX-License-Identifier: GPL-3.0-or-later */
+ * SPDX-License-Identifier: MIT */
 #include <stdint.h>
 #include <stdio.h>
 #include <limits.h>
@@ -25,6 +25,7 @@ TEST(int16_t,test16,INT16_MIN,INT16_MAX)
 TEST(int,test24,INT_MIN,INT_MAX)
 TEST(int32_t,test32,INT32_MIN,INT32_MAX)
 int main(void) {
+    puts("Implementation revision: 003");
     if(sizeof(int)!=3) { puts("Expected 24-bit int"); return 1; }
     for(unsigned f=0;f<256;f++) {
         probe(f); ++cases;

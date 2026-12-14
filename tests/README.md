@@ -11,3 +11,8 @@ The release uses manual regression checks; no automated test suite is included. 
 Record results and target versions; see ../benchmarks/ for performance experiments.
 
 - Keyboard only: start with Space, hold Up + Left/Right + Space simultaneously, release each independently, test Down edge and cooldown, enter initials with arrows and Space, exit with Escape. Repeat on emulator and hardware. Verify both joystick ports still work.
+
+- Continuous auto: start with `--auto=full --auto-timing=fast --diag --seed=123 --lives=1`; verify immediate PLAY, toggle A/T/D, then lose the last life. After 120 GAMEOVER ticks verify original mode, timing, diagnostics, lives and seed restored; no initials screen. Repeat without seed, with `--auto=off`, and with normal manual startup. Hold D across multiple ticks and across restart; verify one toggle per press, fresh FPS sampling and no residual overlay. Escape exits continuous play.
+
+- SLOW: verify T cycles all three profiles, default RELAXED, CLI slow and restoration after auto restart. Check 2 Hz planning, slower turns and shot cooldown.
+- Highscore: confirm initials or allow timeout; verify only the inserted row is red, including on SD save failure. Leave the table by timeout or starting a game; verify later table visits are white. AUTO games must not insert or highlight a score.

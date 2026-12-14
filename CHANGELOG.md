@@ -2,7 +2,12 @@
 
 ## 0.2.0 (in development)
 
-- Add experimental automatic aiming and firing, A toggle and --auto=fire.
+- Add experimental EVADE, FIRE and FULL autopilot modes, A cycling and --auto selection.
+- Add FAST, RELAXED and SLOW autopilot timing profiles, T cycle and --auto-timing selection.
+- Highlight the newly inserted highscore row in red for its first table visit.
+- Slow RELAXED planning to 3 Hz and pulse steering at half rate with a 20-tick reversal lock and emergency override.
+- Add continuous command-line auto play with complete startup option restoration on restart.
+- Add D key to toggle diagnostics at runtime.
 - Suppress highscore entry for any game using automation.
 
 ## 0.1.1

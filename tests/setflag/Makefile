@@ -1,3 +1,3 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 NAME=setflag-test
 include $(shell agondev-config --makefile)

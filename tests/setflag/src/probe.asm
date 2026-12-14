@@ -1,5 +1,5 @@
 ; Copyright (C) 2026 Tobias Erichsen
-; SPDX-License-Identifier: GPL-3.0-or-later
+; SPDX-License-Identifier: MIT
         .assume adl=1
         .section .text
         .global _probe
