@@ -27,8 +27,8 @@ def state_hash(addr,ticks,ends):
     return f'{h:08X}'
 
 
-def check(variant, args, ticks, delays=(2,), abort=False):
-    addr,_,cmd = load_game(variant)
+def check(variant, args, ticks, delays=(2,), abort=False, observe=None, image=None):
+    addr,sections,cmd = load_game(variant,image)
     # Fail on SD access, including an otherwise invisible highscore load.
     for symbol in ('hs_load','hs_insert'):
         ram[addr[symbol]] = 0x76  # HALT
@@ -60,6 +60,8 @@ def check(variant, args, ticks, delays=(2,), abort=False):
     def frame(sp, cycles):
         p,n = read(sp+3),read(sp+6)
         packets.append((step,p,bytes(ram[p:p+n]),ram[addr['over']]))
+        if observe and packets[-1][2][0] == 16:
+            observe(sections)
 
     result = run_game(addr,args,3 if abort else ticks+3,frame,tick,addr['play_tick'],clock)
     assert result & 0xffffff == 0
@@ -73,7 +75,8 @@ def check(variant, args, ticks, delays=(2,), abort=False):
     assert page.startswith(b'\x04\x0c\x11\x02')
     text = page[4:-3].decode('ascii')
     assert len(text.splitlines()) < 30 and max(map(len,text.splitlines())) < 80
-    assert f'{variant.upper()}   -Oz' in text and 'DONE' in text
+    label = {'base':'ADL BASE','adl':'ADL NATIVE24'}.get(variant,variant.upper())
+    assert f'{label}   -Oz' in text and 'DONE' in text
     assert f'SIM TICKS {ticks}    FRAMES {len(samples)}    MOS TICKS {elapsed}\r' in text
     assert calls == 1+2*len(samples)
 
@@ -118,6 +121,7 @@ if __name__ == '__main__':
         args = script_args(seed,wave,'b')
         assert '--benchmark=3600' in args
         ref = check('ref',args,3600)
+        assert ref[1:3] == ('10A1CA66' if wave == 1 else '1B78125C',0)
         assert f'SEED {seed}    START WAVE {wave}' in ref[3] and 'AUTO FULL/FAST' in ref[3]
         for variant,delays in [('adl',(2,4,8,2,18,6)),('combo',(2,))]:
             run = check(variant,args,3600,delays)

@@ -6,6 +6,8 @@ Collision: `make -C optimization test` runs the host sweep. `make -C optimizatio
 
 Benchmark: `make -C optimization benchmark-test CEMU=/path/to/CEmu/core` checks both 3,600-tick scenarios, catch-up, clock wrap, ESC, game over, the final state hash, frame submissions and the result page. On hardware follow the [benchmark protocol](../optimization/BENCHMARK.md).
 
+Physics: `make -C optimization physics-test CEMU=/path/to/CEmu/core` compares [BASE and NATIVE24](../optimization/NATIVE24.md) at every tick and tests wrapping, damping, UFO motion and targeting. The build needs the local Stage 1 commit `fd6c816`.
+
 ## Manual smoke tests
 
 - Build and launch; verify title version, both joystick ports and highscore screen.

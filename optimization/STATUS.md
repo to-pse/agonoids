@@ -1,4 +1,6 @@
-# AGONOIDS 0.2.1 – Kollisionen: Messung und Integration
+# AGONOIDS 0.2.1 – Kollisionen und native Spielphysik
+
+**Stage 2 abgeschlossen:** [Console8-Messwerte und Histogramme](NATIVE24.md#console8-ergebnisse) mit korrekten Hashes, +0,27 % bzw. +0,69 % Übergaberate in je einem Paar. Der Standardbuild kombiniert ADL-Kollisionen mit lokaler 24-Bit-Arithmetik. Die beiden Spiele und die vier MOS-Skripte liegen in [physics/](physics/).
 
 **Stand: 16.12.2026 · Branch `optimization/0.2.1`.** Die Console8-Selbsttests und die beiden Messläufe sind abgeschlossen. Im Feldprofil war die ADL-Aufrufschleife bei `-Oz` **11,42×** schneller als die Referenz (CPU-Modell: **11,36×**), bei `-O2` **11,34×** (Modell: **11,25×**). [Alle 126 Messfelder und Vergleich mit dem Modell](HARDWARE.md).
 
@@ -35,7 +37,7 @@ Grundlage ist Version 0.2.0 (`3e9e8e968854905f44d5b5a6ca50c8e12a6d45d3`). Versio
 
 * **Compiler:** Installiertes AgonDev 0.23, eZ80-Clang 15.0.7. Bei allen vier Stufen enthält `hit_ref` zweimal `__lsub` und zweimal `__ldivs`. Die allgemeine signed-Division bleibt auch für `/2`, `/16`, `/1024` und die untersuchten signed-Breiten erhalten, je nach Breite über `__sdivs`, `__idivs` oder `__ldivs`. Unsigned `/256` wird optimiert; ein Shift kann weiterhin einen Helfer kosten. Alle 188 Symbol-/Stufenkombinationen: [codegen.csv](results/codegen.csv).
 * **Zweiter Compiler:** CEdev-Clang 22.1.8 zeigt in den fünf Repro-Funktionen bei allen Stufen die gleichen Helfer wie AgonDev. [AgonDev-Aufrufe](results/agon-repro.csv) · [CEdev-Aufrufe](results/ce-repro.csv). Versionen, Kommandos und Belege in [CODEGEN.md](CODEGEN.md).
-* **Semantik:** Die Referenz aus [src/main.c](../src/main.c#L87) ist bis auf Namen und externe Bindung identisch; der Build prüft den Quelltext. Für gültige Spielpositionen in Q8 und `0 ≤ r ≤ 50` gilt `abs(trunc(d/256)) = floor(abs(d)/256)`. Erst danach wird an der Kante gefaltet. Rohes signed `>>8`, getrenntes Kürzen der beiden Positionen und Wrap vor Division wären nicht äquivalent. [Beweis und Gegenbeispiele](RANGES.md).
+* **Semantik:** Die Referenz aus [src/main.c](../src/main.c#L101) ist bis auf Namen und externe Bindung identisch; der Build prüft den Quelltext. Für gültige Spielpositionen in Q8 und `0 ≤ r ≤ 50` gilt `abs(trunc(d/256)) = floor(abs(d)/256)`. Erst danach wird an der Kante gefaltet. Rohes signed `>>8`, getrenntes Kürzen der beiden Positionen und Wrap vor Division wären nicht äquivalent. [Beweis und Gegenbeispiele](RANGES.md).
 * **24 Bit:** Für normalisierte Koordinaten, Bewegungen und heutige Prognosegrenzen reichen signed 24 Bit einschließlich der geprüften Zwischenwerte. Für Q8-Quadrate und bestehende 32-Bit-Minimum-Marken gilt das nicht. Die lokalen Varianten verkleinern `Body` nicht. Ein Layoutwechsel allein würde auf dem Ziel 124 Bytes in den statischen Körpern sparen.
 
 ## 4. Ausgeführte Regressionen
@@ -110,4 +112,4 @@ Mit Console8 MOS 2.3.3 Rainbow funktionierte der Start über `autoexec.txt`; die
 
 ## 7. Integrationsentscheidung
 
-Die Hardwarevorteile des ADL-Kerns zeigen sich in allen sechs Profilen. Deshalb ist ADL auf AgonDev der Standard, `HIT=ref` die unveränderte Referenz und `HIT=combo` die C-Alternative. Die verbleibende Prüfung betrifft das vollständige Spiel unter realer MOS-/VDP-Last. Der Compiler-Issue-Entwurf ist weiterhin lokal.
+Die Hardwarevorteile des ADL-Kerns zeigen sich in allen sechs Profilen und im [Spielbenchmark](BENCHMARK.md#console8-baseline--stage-1). Deshalb ist ADL auf AgonDev der Standard, `HIT=ref` die unveränderte Referenz und `HIT=combo` die C-Alternative. Der Compiler-Issue-Entwurf ist weiterhin lokal.

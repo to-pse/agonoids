@@ -81,7 +81,21 @@ static uint16_t rng=12345;
 static unsigned random16(void){rng^=(uint16_t)(rng<<7);rng^=rng>>9;rng^=(uint16_t)(rng<<8);return rng;}
 static int randrange(int n){return random16()%n;}
 static int16_t clamp(int v,int m){return v>m?m:v< -m?-m:v;}
-static void move(Body *b){b->x+=b->vx;b->y+=b->vy;if(b->x<0)b->x+=W;if(b->x>=W)b->x-=W;if(b->y<0)b->y+=H;if(b->y>=H)b->y-=H;}
+/* Signed ADL int for the step, not for storage. Even a full int16_t
+ * velocity crosses at most one seam. A negative step also fails the
+ * unsigned range check. Only zero-extend after normalization. */
+_Static_assert(INT_MAX >= W-1+INT16_MAX && INT_MIN <= INT16_MIN &&
+               H > -(long)INT16_MIN && W > H, "check Q8 movement bounds");
+_Static_assert(INT_MAX >= (639L+479L)*256 && INT_MIN < -(639L+479L)*256,
+               "check UFO pixel dot product and sentinel");
+static void move(Body *b){
+ int x=(int)b->x+b->vx;
+ if((unsigned)x>=(unsigned)W)x+=x<0?(int)W:-(int)W;
+ b->x=(unsigned)x;
+ int y=(int)b->y+b->vy;
+ if((unsigned)y>=(unsigned)H)y+=y<0?(int)H:-(int)H;
+ b->y=(unsigned)y;
+}
 #if defined(AGONOIDS_HIT_REF)
 #define HIT_NAME "REF"
 static int hit(const Body *a,const Body *b,int r){int x=(int)((a->x-b->x)/Q),y=(int)((a->y-b->y)/Q);if(x>320)x-=640;if(x< -320)x+=640;if(y>240)y-=480;if(y< -240)y+=480;if(x>r||x< -r||y>r||y< -r)return 0;return x*x+y*y<=r*r;}
@@ -89,13 +103,13 @@ static int hit(const Body *a,const Body *b,int r){int x=(int)((a->x-b->x)/Q),y=(
 #define HIT_NAME "COMBO"
 #define hit hit_combined
 #else
-#define HIT_NAME "ADL"
+#define HIT_NAME "ADL NATIVE24"
 #define hit hit_adl
 #endif
 static void spawn(int k,int32_t x,int32_t y){for(int i=0;i<NR;i++)if(!rocks[i].life){Body *b=&rocks[i];*b=(Body){x,y,randrange(401)-200,randrange(401)-200,1,k};b->variant=randrange(3);if(!b->vx&&!b->vy)b->vx=100;return;}}
 static void burst(int32_t x,int32_t y){int n=0;for(int i=0;i<NP&&n<6;i++)if(!parts[i].life){parts[i]=(Body){x,y,randrange(1001)-500,randrange(1001)-500,20,0};n++;}}
 static void respawn(int i){auto_set_timing(&autopilot,options.auto_timing);if(options.sound)sound_thrust_stop(i);hyper_ticks=hyper_cool=0;ships[i]=(Ship){.b={.x=320L*Q,.y=240L*Q,.life=1},.angle=0,.shield=120};}
-static void wave(void){unsigned n=level>4?10:2+2*level;wave_mass=n*4;for(unsigned i=0;i<n;i++)spawn(0,(40L+i*57L)*Q,(i&1?420L:50L)*Q);}
+static void wave(void){unsigned n=level>4?10:2+2*level;wave_mass=n*4;for(unsigned i=0;i<n;i++)spawn(0,(40+(int)i*57)*(int)Q,(i&1?420L:50L)*Q);}
 static void newgame(void){auto_used=options.auto_mode!=AUTO_OFF;ufo_audio_stop();if(options.sound)sound_pulse_stop();for(int i=0;i<NR;i++)rocks[i].life=0;for(int i=0;i<NS;i++)shots[i].life=0;for(int i=0;i<NP;i++)parts[i].life=0;memset(&ufo,0,sizeof ufo);memset(enemy,0,sizeof enemy);ufo_wait=900;score=0;bonus=10000;lives=options.lives;level=options.start_wave;if(options.seed_set)rng=options.seed;over=0;released=0;hyper_down=0;respawn(0);wave();}
 /* Q8 velocity, rounded toward zero; minimum decay avoids residual drift. */
 static int16_t damp(int16_t v){int m=v<0?-v:v;int d=(m+127)/200;if(!d&&m)d=1;return v<0?-(m-d):m-d;}
@@ -106,11 +120,20 @@ static void kill_ufo(void){ufo_audio_stop();burst(ufo.x,ufo.y);ufo.life=0;ufo_wa
 static void update_ufo(Ship *s){
  if(!options.ufo)return;
  if(!ufo.life){if(ufo_wait)ufo_wait--;else{int small=randrange(100)<(level>=8?80:level*10);int dir=randrange(2)?1:-1;ufo=(Body){dir>0?0:W-1,(40L+randrange(400))*Q,dir*(small?448+64*(level>11?10:level-1):256+32*(level>11?10:level-1)),0,1,small,0};ufo_fire=60;ufo_turn=30;ufo_sound=0;}}
- if(ufo.life){ufo.x+=ufo.vx;ufo.y+=ufo.vy;if(ufo.y<20L*Q){ufo.y=20L*Q;ufo.vy=-ufo.vy;}if(ufo.y>H-20L*Q){ufo.y=H-20L*Q;ufo.vy=-ufo.vy;}
- if(ufo.x<0||ufo.x>=W){ufo_audio_stop();ufo.life=0;ufo_wait=360+randrange(360);}else{
+ if(ufo.life){
+ int ux=(int)ufo.x+ufo.vx,uy=(int)ufo.y+ufo.vy;
+ if(uy<20*(int)Q){uy=20*(int)Q;ufo.vy=-ufo.vy;}
+ if(uy>(int)H-20*(int)Q){uy=(int)H-20*(int)Q;ufo.vy=-ufo.vy;}
+ ufo.x=ux;ufo.y=uy; /* Preserve the signed exit position even when inactive. */
+ if(ux<0||ux>=(int)W){ufo_audio_stop();ufo.life=0;ufo_wait=360+randrange(360);}else{
  if(!--ufo_turn){ufo.vy=(randrange(3)-1)*(ufo.kind?384:256);ufo_turn=30+randrange(60);}
  ufo_audio_tick();
- if(!--ufo_fire){int a=randrange(64);if(ufo.kind){int32_t x=(s->b.x-ufo.x)/Q,y=(s->b.y-ufo.y)/Q;int32_t best=-2147483647L;for(int k=0;k<64;k++){int32_t dot=x*dx[k]+y*dy[k];if(dot>best){best=dot;a=k;}}int spread=level<=3?8:level<=6?6:level<=9?4:3;a=(a+64+randrange(2*spread+1)-spread)&63;}for(int i=0;i<NU;i++)if(!enemy[i].life){enemy[i]=(Body){ufo.x,ufo.y,dx[a]*5,dy[a]*5,100,0,0};if(options.sound)vdp_audio_play_note(5,35,600,70);break;}ufo_fire=ufo.kind?48+randrange(43):90+randrange(61);}
+ if(!--ufo_fire){int a=randrange(64);if(ufo.kind){
+  /* Divide the signed differences before multiplying; truncate toward zero. */
+  int x=((int)s->b.x-(int)ufo.x)/(int)Q,y=((int)s->b.y-(int)ufo.y)/(int)Q;
+  int best=INT_MIN;
+  for(int k=0;k<64;k++){int dot=x*dx[k]+y*dy[k];if(dot>best){best=dot;a=k;}}
+  int spread=level<=3?8:level<=6?6:level<=9?4:3;a=(a+64+randrange(2*spread+1)-spread)&63;}for(int i=0;i<NU;i++)if(!enemy[i].life){enemy[i]=(Body){ufo.x,ufo.y,dx[a]*5,dy[a]*5,100,0,0};if(options.sound)vdp_audio_play_note(5,35,600,70);break;}ufo_fire=ufo.kind?48+randrange(43):90+randrange(61);}
  for(int i=0;i<NS;i++)if(shots[i].life&&hit(&shots[i],&ufo,HIT_SHOT_UFO(ufo.kind))){shots[i].life=0;award(ufo.kind?1000:200);kill_ufo();break;}
  }}
  /* UFO hull and enemy projectiles collide with rocks, without score credit. */
@@ -125,7 +148,7 @@ static void update(unsigned bmask){
  if(hyper_cool)hyper_cool--;
  if(options.hyperspace&&down&&!hyper_down&&!hyper_cool&&!hyper_ticks){burst(b->x,b->y);hyper_ticks=15;hyper_cool=180;b->vx=b->vy=0;s->thrust=0;if(options.sound)vdp_audio_play_note(6,45,950,250);}
  hyper_down=down;
- if(hyper_ticks){if(!--hyper_ticks){auto_set_timing(&autopilot,options.auto_timing);b->x=(int32_t)randrange(640)*Q;b->y=(int32_t)randrange(480)*Q;s->shield=0;burst(b->x,b->y);}}else{
+ if(hyper_ticks){if(!--hyper_ticks){auto_set_timing(&autopilot,options.auto_timing);b->x=randrange(640)*(int)Q;b->y=randrange(480)*(int)Q;s->shield=0;burst(b->x,b->y);}}else{
  s->angle=(s->angle+((bmask&8)!=0)-((bmask&4)!=0))&63;
  s->thrust=(bmask&1)!=0;
  if(s->thrust){b->vx=clamp(b->vx+dx[s->angle]/8,1024);b->vy=clamp(b->vy+dy[s->angle]/8,1024);}else if(options.damping){b->vx=damp(b->vx);b->vy=damp(b->vy);}move(b);
@@ -258,26 +281,36 @@ static unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
  p=center(p,320,12,1,"UP/DOWN: LETTER  LEFT/RIGHT: POSITION");p=center(p,365,20,2,"FIRE / SPACE: NEXT / SAVE");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"AUTO SAVE IN ");text_uint(&tf,(unsigned long)((INITIALS_TIMEOUT-initials_idle+59)/60),2,' ');text_add(&tf," SEC");}p=center(p,425,12,1,line);}
  *p++=23;*p++=0;*p++=0xc3;return p-cmd;}
 
-/* FNV-1a over the final simulation state only. The ADL Body/Ship arrays
- * have no padding. Hash pilot fields separately, never addresses or clocks. */
-static uint32_t hash_bytes(uint32_t hash,const void *data,size_t n){
- const uint8_t *p=data;
- /* AgonDev 0.23 -Oz reads one byte ahead with (hash ^ *p++) here. */
- for(size_t i=0;i<n;++i)hash=(hash^p[i])*16777619UL;
+/* Benchmark 01: FNV-1a of the Stage 1 little-endian wire format.
+ * Explicit widths, including signed values modulo 2^(8*n); no struct bytes. */
+static uint32_t hash_value(uint32_t hash,uint32_t value,unsigned n){
+ for(unsigned i=0;i<n;++i){
+  hash=(hash^(uint8_t)value)*16777619UL;
+  value>>=8;
+ }
+ return hash;
+}
+#define HASH(x,n) hash=hash_value(hash,(x),(n))
+static uint32_t hash_bodies(uint32_t hash,const Body *b,unsigned count){
+ for(unsigned i=0;i<count;++i){
+  HASH(b[i].x,4);HASH(b[i].y,4);HASH(b[i].vx,2);HASH(b[i].vy,2);
+  HASH(b[i].life,1);HASH(b[i].kind,1);HASH(b[i].variant,1);
+ }
  return hash;
 }
 static uint32_t state_hash(const Benchmark *b){
- _Static_assert(sizeof(Ship)==sizeof(Body)+4,"check benchmark Ship layout");
  uint32_t hash=2166136261UL;
-#define HASH(x) hash=hash_bytes(hash,&(x),sizeof(x))
- HASH(b->ticks);HASH(b->game_overs);HASH(rng);HASH(score);HASH(bonus);
- HASH(lives);HASH(level);HASH(wave_mass);HASH(over);
- HASH(hyper_ticks);HASH(hyper_cool);HASH(hyper_down);
- HASH(ships[0]);HASH(rocks);HASH(shots);HASH(parts);HASH(ufo);HASH(enemy);
- HASH(ufo_wait);HASH(ufo_fire);HASH(ufo_turn);
- HASH(autopilot.timing);HASH(autopilot.wait);HASH(autopilot.angle);
- HASH(autopilot.evade_wait);HASH(autopilot.escape_angle);HASH(autopilot.emergency);
- HASH(autopilot.turn_phase);HASH(autopilot.turn_lock);HASH(autopilot.turn_direction);
+ HASH(b->ticks,3);HASH(b->game_overs,3);HASH(rng,2);HASH(score,4);HASH(bonus,4);
+ HASH(lives,3);HASH(level,3);HASH(wave_mass,3);HASH(over,1);
+ HASH(hyper_ticks,3);HASH(hyper_cool,3);HASH(hyper_down,3);
+ hash=hash_bodies(hash,&ships[0].b,1);
+ HASH(ships[0].angle,1);HASH(ships[0].cool,1);HASH(ships[0].thrust,1);HASH(ships[0].shield,1);
+ hash=hash_bodies(hash,rocks,NR);hash=hash_bodies(hash,shots,NS);
+ hash=hash_bodies(hash,parts,NP);hash=hash_bodies(hash,&ufo,1);hash=hash_bodies(hash,enemy,NU);
+ HASH(ufo_wait,3);HASH(ufo_fire,3);HASH(ufo_turn,3);
+ HASH(autopilot.timing,3);HASH(autopilot.wait,3);HASH(autopilot.angle,3);
+ HASH(autopilot.evade_wait,3);HASH(autopilot.escape_angle,3);HASH(autopilot.emergency,1);
+ HASH(autopilot.turn_phase,3);HASH(autopilot.turn_lock,3);HASH(autopilot.turn_direction,3);
 #undef HASH
  return hash;
 }

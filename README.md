@@ -54,7 +54,7 @@ A non-OFF startup mode skips the title and restarts automatically after the two-
 
 After `LOAD /agonoids.bin`, use `RUN . --benchmark=3600`. The benchmark runs 3,600 gameplay ticks with normal double buffering, then holds a single results page until Escape. Escape also cancels a running test. Defaults: seed 123, wave 1, three lives, FULL/FAST, sound off. Override with the usual `--seed`, `--start-wave`, `--lives`, `--auto`, `--auto-timing` or `--sound` options. Only Escape is read during a benchmark. No live diagnostics or highscore access.
 
-See the [Console8 benchmark protocol](optimization/BENCHMARK.md) for REF/ADL builds, MOS scripts, timing and state hashes.
+See the [Console8 benchmark protocol](optimization/BENCHMARK.md) for REF/ADL builds, MOS scripts, timing and state hashes. The [BASE/NATIVE24 comparison](optimization/NATIVE24.md) uses the same ADL collision kernel in both games.
 
 ## Release and development
 

@@ -13,7 +13,7 @@ BINS := $(LEVELS:%=bin/hit-%.bin)
 HEADERS := collision.h probes.h lab.h ../include/autopilot.h ../include/hit.h
 COMMON := build/lab.o build/setflag.o build/hit_adl.o build/textformat.o
 OBJECTS := $(LEVELS:%=build/main-%.o) $(LEVELS:%=build/hit-%.o) $(LEVELS:%=build/probes-%.o) $(COMMON)
-.PHONY: all test check-env codegen cpu games trace benchmark-test game-ref game-adl game-combo
+.PHONY: all test check-env codegen cpu games trace benchmark-test game-ref game-adl game-combo game-base physics physics-test
 all: check-env $(BINS) codegen
 	cd bin && sha256sum hit-*.bin > SHA256SUMS
 
@@ -73,6 +73,27 @@ games: game-ref game-adl
 	cp build/ref/agonoids.bin game/ago-ref.bin
 	cp build/adl/agonoids.bin game/ago-adl.bin
 	cd game && sha256sum ago-ref.bin ago-adl.bin > SHA256SUMS
+
+# The hardware baseline is frozen, not a second physics implementation in main.c.
+# Reproduce the original file first, then change only its result-page label.
+STAGE1 := fd6c816fd758589a032fdfadadbbc8f6f7ed7cff
+game-base: check-env | build
+	mkdir -p build/stage1
+	git -C .. archive $(STAGE1) Makefile include src | tar -x -C build/stage1
+	$(MAKE) -W src/main.c -C build/stage1 HIT=adl OBJDIR=../base-obj BINDIR=../base
+	echo 'cb8294665353df43f99209fd5d6e80913233a5ded8bd37d11982c7619ec6f031  build/base/agonoids.bin' | sha256sum -c -
+	sed -i 's/^#define HIT_NAME "ADL"$$/#define HIT_NAME "ADL BASE"/' build/stage1/src/main.c
+	$(MAKE) -W src/main.c -C build/stage1 HIT=adl OBJDIR=../base-obj BINDIR=../base
+
+physics: game-base game-adl
+	python3 -B audit.py build/base/agonoids.map build/adl/agonoids.map
+	mkdir -p physics
+	cp build/base/agonoids.bin physics/ago-base.bin
+	cp build/adl/agonoids.bin physics/ago-n24.bin
+	cd physics && sha256sum ago-base.bin ago-n24.bin > SHA256SUMS
+
+physics-test: physics build-cpu
+	python3 -B physics_test.py
 
 trace: games game-combo build-cpu
 	python3 -B game_trace.py

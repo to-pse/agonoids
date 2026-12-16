@@ -13,14 +13,16 @@ HOOK = ct.CFUNCTYPE(None, ct.c_uint32, ct.c_uint32)
 HIT = ct.CFUNCTYPE(None, ct.c_uint32)
 
 
-def load_game(variant):
+def load_game(variant, image=None):
     base = Path('build') / variant
     data = (base/'agonoids.bin').read_bytes()
-    if variant != 'combo':
+    if image is not None:
+        assert data == image.read_bytes()
+    elif variant != 'combo':
         assert data == Path(f'game/ago-{variant}.bin').read_bytes()
     table = (base/'agonoids.map').read_text()
     addr = {s:int(n,16) for n,s in re.findall(r'^\s*(0x\w+)\s+_(\w+)$',table,re.M)}
-    assert ('hit_adl' in addr) == (variant == 'adl')
+    assert ('hit_adl' in addr) == (variant in ('adl','base'))
     sections = {s:(int(n,16),int(size,16)) for s,n,size in re.findall(
         r'^ \.(data|bss)\s+(0x\w+)\s+(0x\w+)\s+\S+/main\.o$',table,re.M)}
     obj = subprocess.check_output(['ez80-none-elf-nm',f'build/{variant}-obj/main.o'],text=True)

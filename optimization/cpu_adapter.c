@@ -28,13 +28,30 @@ void (*game_hit)(uint32_t sp);
 uint32_t (*game_clock)(void);
 uint32_t frame_limit, hit_pc;
 static unsigned frames;
+/* Optional linked-game profiling: observe instruction fetches, never patch
+ * the code or charge simulated cycles for the measurement itself. */
+uint32_t profile_pc, profile_cycles, profile_count, run_cycles;
+static uint32_t profile_return, profile_start, clock_start;
 
 static void simulate_io(uint32_t address) {
     if (game_frame) {
+        if (profile_pc) {
+            if (address == profile_pc) {
+                unsigned sp = cpu.registers.SPL;
+                profile_return = ram[sp] | ram[sp+1]<<8 | ram[sp+2]<<16;
+                profile_start = cpu.cycles;
+            } else if (profile_return && address == profile_return) {
+                profile_cycles += cpu.cycles - profile_start;
+                ++profile_count;
+                profile_return = 0;
+            }
+        }
         if (address == key_pc) {
             cpu.registers.A = frames == frame_limit ? 27 : 0;
             ++frames;
         } else if (address == clock_pc) {
+            if (!clock_start) clock_start = cpu.cycles;
+            run_cycles = cpu.cycles - clock_start;
             uint32_t ticks = game_clock ? game_clock() : 2*frames;
             cpu.registers.HL = ticks & 0xffffff;
             cpu.registers.E = ticks >> 24;
@@ -90,6 +107,7 @@ void gui_console_err_printf(const char *fmt, ...) { (void)fmt; abort(); }
 
 uint32_t invoke(uint32_t entry, const void *args, unsigned size) {
     frames = 0;
+    profile_return = profile_cycles = profile_count = clock_start = run_cycles = 0;
     memset(&cpu,0,sizeof cpu);
     cpu_clear_signals();
     cpu.registers.SPL = SP;

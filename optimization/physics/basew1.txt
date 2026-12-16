@@ -1,0 +1,2 @@
+LOAD /ago-base.bin
+RUN . --benchmark=3600 --seed=123 --start-wave=1 --lives=3 --auto=full --auto-timing=fast --no-sound

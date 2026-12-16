@@ -2,6 +2,8 @@
 
 [Status](STATUS.md) · [Dateien für die SD-Karte](game/) · [SHA-256](game/SHA256SUMS) · [Bisherige Diagnosefotos](GAME.md#fotos-der-live-diagnose)
 
+**Für den Physikvergleich BASE/NATIVE24** die [Stage-2-Anleitung](NATIVE24.md) und die sechs Dateien in [physics/](physics/) verwenden. Die Skripte unten vergleichen die Kollisionskerne. Die historischen Messwerte beziehen sich auf Commit `fd6c816`.
+
 ## Direkt starten
 
 1. **Beide Binaries ersetzen**: [ago-ref.bin](game/ago-ref.bin) und [ago-adl.bin](game/ago-adl.bin) sowie die vier Skripte **mit `b` am Anfang** ins Stammverzeichnis der SD-Karte kopieren. Die früheren Skripte ohne `b` starten die Live-Diagnose.
@@ -92,7 +94,7 @@ Die Simulation ist auf nominell 60 Schritte/s getaktet. 3.600 Ticks können desh
 
 Erst **nach** dem letzten Zeitstempel berechnet `state_hash()` einmal FNV-1a mit 32 Bit (Start `0x811C9DC5`, Multiplikator `16777619`, modulo 2³²). Enthalten sind Tick- und GAME-OVER-Zahl, PRNG, Punkte, Bonus, Leben, Welle, Masse, End- und Hyperspace-Zustand, Spielerschiff, alle Körperarrays einschließlich inaktiver Plätze, UFO-Timer und Autopilotfelder. Reihenfolge siehe [Quelltext](../src/main.c), Byteformat AgonDev ADL Little Endian. Uhr, Framezahl, Rendering, Audio und Codeadressen gehen nicht ein. Der Hash dient dem Endzustandsvergleich; der separate Spiel-Trace prüft auch Zwischenzustände.
 
-Eine erste Schleife mit `*p++` las im erzeugten AgonDev-0.23-Code bei `-Oz` um ein Byte versetzt: `inc hl` vor `ld c,(hl)`. Dadurch wurde etwa nach dem Tickzähler ein Byte der Framezahl erfasst. Die indizierte Fassung `p[i]` wurde gegen eine unabhängige Python-Auswertung der verlinkten Speicherbereiche und unterschiedliche Framefolgen geprüft.
+Eine erste Schleife mit `*p++` las im erzeugten AgonDev-0.23-Code bei `-Oz` um ein Byte versetzt: `inc hl` vor `ld c,(hl)`. Dadurch wurde etwa nach dem Tickzähler ein Byte der Framezahl erfasst. Die indizierte Fassung `p[i]` in Stage 1 wurde gegen eine unabhängige Python-Auswertung der verlinkten Speicherbereiche und unterschiedliche Framefolgen geprüft. Seit Stage 2 entsteht die gleiche Bytefolge durch [explizite Serialisierung](NATIVE24.md#vergleichbarer-benchmark-hash).
 
 Im Messpfad fallen pro Frame eine zusätzliche Zeitabfrage, Zähler, eine Histogrammaktualisierung und ein Fenstervergleich an. Eine Ganzzahldivision zur FPS-Berechnung erfolgt nur am Fensterende. Es gibt keinen Verlaufspuffer. Im [CPU-Modell](STATUS.md#5-ausführung-im-cpu-modell) kostete der isolierte Aufruf von `benchmark_frame()` bei festen Abständen von 2, 4, 10 und 16 MOS-Ticks in je 120 Aufrufen regulär 452–454 Modellzyklen, mit Fensterabschluss bis zu 1.661. Das schließt die Uhrabfrage, den Aufrufer und reale MOS-/VDP-Wartezeiten nicht ein. Der Benchmark überspringt dafür die normale Abfrage von Steuerung und Umschalttasten. Weder ein konstanter Korrekturabzug noch eine direkte Gleichsetzung mit den alten `--diag`-Fotos wäre gerechtfertigt.
 
@@ -107,7 +109,7 @@ make -C optimization -j4 all test
 make -C optimization cpu trace benchmark-test CEMU=/absoluter/pfad/zu/CEmu/core
 ```
 
-`make comparison` erzeugt die beiden Dateien und [SHA-256-Werte](game/SHA256SUMS) mit identischem internem Programmnamen. Die Skripte liegen in `optimization/game/`. `make` baut ADL, `make HIT=ref` bzw. `make HIT=combo` die C-Versionen. Die Ergebniszeile übernimmt die Optimierungsstufe aus den Compilerflags. Getestet mit `-Oz`: REF **42.916 Bytes**, ADL **42.722 Bytes**, COMBO **42.790 Bytes**. Ein sauberer Neubau reproduzierte beide A/B-Dateien bytegenau.
+`make comparison` erzeugt die beiden Dateien und [SHA-256-Werte](game/SHA256SUMS) mit identischem internem Programmnamen. Die Skripte liegen in `optimization/game/`. `make` baut ADL, `make HIT=ref` bzw. `make HIT=combo` die C-Versionen. Die Ergebniszeile übernimmt die Optimierungsstufe aus den Compilerflags. Stage 1 mit `-Oz`: REF 42.916 Bytes, ADL 42.722 Bytes, COMBO 42.790 Bytes. Ein sauberer Neubau reproduzierte beide damaligen A/B-Dateien bytegenau. Aktuell mit nativer Physik: REF **43.331 Bytes**, ADL **43.146 Bytes**, COMBO **43.205 Bytes**.
 
 ### Testergebnisse vom 16.12.2026
 

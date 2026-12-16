@@ -5,4 +5,6 @@
 !/bin/hit-O3.bin
 !/game/ago-ref.bin
 !/game/ago-adl.bin
+!/physics/ago-base.bin
+!/physics/ago-n24.bin
 __pycache__/

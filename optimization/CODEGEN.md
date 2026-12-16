@@ -6,7 +6,7 @@
 
 AgonDev 0.23, `ez80-none-elf-clang` 15.0.7, Revision `c76386c0083e6a6236ff774275227e2389f85538`, ADL. Für jede Optimierungsstufe wurden die gleichen C-Übersetzungseinheiten ohne LTO übersetzt. Die Messschleifen und der Testtreiber bleiben bei `-Oz`. Die Bezeichnungen `16/24/32` beziehen sich auf Eingabe- und Rückgabetyp; die C-Promotions (insbesondere von `short` nach `int`) bleiben wirksam. Für das Ergebnis ist der erzeugte Zielcode maßgeblich.
 
-Die [C-Referenz von `hit()`](../src/main.c#L87) subtrahiert zwei `int32_t`, dividiert durch `256L` und konvertiert **danach** nach `int` (24 Bit). Das Minimalbeispiel [`delta()`](repro.c) zeigt dieselbe Reihenfolge. Der erzeugte IR enthält bei allen vier Stufen:
+Die [C-Referenz von `hit()`](../src/main.c#L101) subtrahiert zwei `int32_t`, dividiert durch `256L` und konvertiert **danach** nach `int` (24 Bit). Das Minimalbeispiel [`delta()`](repro.c) zeigt dieselbe Reihenfolge. Der erzeugte IR enthält bei allen vier Stufen:
 
 ```llvm
 %3 = sub nsw i32 %0, %1
