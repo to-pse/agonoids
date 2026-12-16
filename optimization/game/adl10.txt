@@ -1,0 +1,2 @@
+LOAD /ago-adl.bin
+RUN . --auto=full --auto-timing=fast --diag --no-sound --seed=4242 --start-wave=10 --lives=3

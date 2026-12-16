@@ -1,0 +1,189 @@
+level,kernel,bytes,sites,runtime_references
+Oz,hit_ref,351,17,__frameset:1 __imulu:3 __ineg:1 __ldivs:2 __lsub:2 __setflag:8
+Oz,hit_bias,437,21,__frameset:1 __imulu:3 __ineg:1 __ladd:2 __lcmpzero:2 __lshru:2 __lsub:2 __setflag:8
+Oz,hit_early,338,17,__frameset:1 __imulu:3 __ineg:1 __ldivs:2 __lsub:2 __setflag:8
+Oz,hit_native,332,15,__frameset:1 __idivs:2 __imulu:3 __ineg:1 __setflag:8
+Oz,hit_combo,223,8,__frameset:1 __imulu:3 __ishru:2 __ixor:2
+Oz,hit_empty,10,1,__frameset0:1
+Oz,hit_adl,174,0,
+Oz,s32_adl,30,0,
+Oz,s16_empty,10,1,__frameset0:1
+Oz,s16_div,18,2,__frameset0:1 __sdivs:1
+Oz,u16_div,13,1,__frameset0:1
+Oz,s16_raw,16,2,__frameset0:1 __sshrs:1
+Oz,u16_shift,13,1,__frameset0:1
+Oz,s16_bias,59,3,__frameset0:1 __ishrs:1 __setflag:1
+Oz,s16_mag,76,4,__frameset0:1 __setflag:1 __sneg:1 __sxor:1
+Oz,s16_d2,18,2,__frameset0:1 __sdivs:1
+Oz,u16_d2,16,2,__frameset0:1 __sshru:1
+Oz,s16_d16,18,2,__frameset0:1 __sdivs:1
+Oz,u16_d16,16,2,__frameset0:1 __sshru:1
+Oz,s16_d1024,18,2,__frameset0:1 __sdivs:1
+Oz,u16_d1024,16,2,__frameset0:1 __sshru:1
+Oz,s24_empty,10,1,__frameset0:1
+Oz,s24_div,18,2,__frameset0:1 __idivs:1
+Oz,u24_div,16,2,__frameset0:1 __ishru:1
+Oz,s24_raw,16,2,__frameset0:1 __ishrs:1
+Oz,u24_shift,16,2,__frameset0:1 __ishru:1
+Oz,s24_bias,48,3,__frameset0:1 __ishrs:1 __setflag:1
+Oz,s24_mag,65,5,__frameset0:1 __ineg:1 __ishru:1 __ixor:1 __setflag:1
+Oz,s24_d2,18,2,__frameset0:1 __idivs:1
+Oz,u24_d2,16,2,__frameset0:1 __ishru:1
+Oz,s24_d16,18,2,__frameset0:1 __idivs:1
+Oz,u24_d16,16,2,__frameset0:1 __ishru:1
+Oz,s24_d1024,18,2,__frameset0:1 __idivs:1
+Oz,u24_d1024,16,2,__frameset0:1 __ishru:1
+Oz,s32_empty,13,1,__frameset0:1
+Oz,s32_div,22,2,__frameset0:1 __ldivs:1
+Oz,u32_div,22,2,__frameset0:1 __lshru:1
+Oz,s32_raw,22,2,__frameset0:1 __lshrs:1
+Oz,u32_shift,22,2,__frameset0:1 __lshru:1
+Oz,s32_bias,68,4,__frameset0:1 __ladd:1 __lcmpzero:1 __lshrs:1
+Oz,s32_mag,78,7,__frameset0:1 __ladd:1 __lcmpzero:1 __lneg:1 __lshrs:1 __lshru:1 __lxor:1
+Oz,s32_d2,22,2,__frameset0:1 __ldivs:1
+Oz,u32_d2,22,2,__frameset0:1 __lshru:1
+Oz,s32_d16,22,2,__frameset0:1 __ldivs:1
+Oz,u32_d16,22,2,__frameset0:1 __lshru:1
+Oz,s32_d1024,22,2,__frameset0:1 __ldivs:1
+Oz,u32_d1024,22,2,__frameset0:1 __lshru:1
+Os,hit_ref,351,17,__frameset:1 __imulu:3 __ineg:1 __ldivs:2 __lsub:2 __setflag:8
+Os,hit_bias,437,21,__frameset:1 __imulu:3 __ineg:1 __ladd:2 __lcmpzero:2 __lshru:2 __lsub:2 __setflag:8
+Os,hit_early,338,17,__frameset:1 __imulu:3 __ineg:1 __ldivs:2 __lsub:2 __setflag:8
+Os,hit_native,332,15,__frameset:1 __idivs:2 __imulu:3 __ineg:1 __setflag:8
+Os,hit_combo,223,8,__frameset:1 __imulu:3 __ishru:2 __ixor:2
+Os,hit_empty,10,1,__frameset0:1
+Os,hit_adl,174,0,
+Os,s32_adl,30,0,
+Os,s16_empty,10,1,__frameset0:1
+Os,s16_div,18,2,__frameset0:1 __sdivs:1
+Os,u16_div,13,1,__frameset0:1
+Os,s16_raw,16,2,__frameset0:1 __sshrs:1
+Os,u16_shift,13,1,__frameset0:1
+Os,s16_bias,59,3,__frameset0:1 __ishrs:1 __setflag:1
+Os,s16_mag,76,4,__frameset0:1 __setflag:1 __sneg:1 __sxor:1
+Os,s16_d2,18,2,__frameset0:1 __sdivs:1
+Os,u16_d2,16,2,__frameset0:1 __sshru:1
+Os,s16_d16,18,2,__frameset0:1 __sdivs:1
+Os,u16_d16,16,2,__frameset0:1 __sshru:1
+Os,s16_d1024,18,2,__frameset0:1 __sdivs:1
+Os,u16_d1024,16,2,__frameset0:1 __sshru:1
+Os,s24_empty,10,1,__frameset0:1
+Os,s24_div,18,2,__frameset0:1 __idivs:1
+Os,u24_div,16,2,__frameset0:1 __ishru:1
+Os,s24_raw,16,2,__frameset0:1 __ishrs:1
+Os,u24_shift,16,2,__frameset0:1 __ishru:1
+Os,s24_bias,48,3,__frameset0:1 __ishrs:1 __setflag:1
+Os,s24_mag,65,5,__frameset0:1 __ineg:1 __ishru:1 __ixor:1 __setflag:1
+Os,s24_d2,18,2,__frameset0:1 __idivs:1
+Os,u24_d2,16,2,__frameset0:1 __ishru:1
+Os,s24_d16,18,2,__frameset0:1 __idivs:1
+Os,u24_d16,16,2,__frameset0:1 __ishru:1
+Os,s24_d1024,18,2,__frameset0:1 __idivs:1
+Os,u24_d1024,16,2,__frameset0:1 __ishru:1
+Os,s32_empty,13,1,__frameset0:1
+Os,s32_div,22,2,__frameset0:1 __ldivs:1
+Os,u32_div,22,2,__frameset0:1 __lshru:1
+Os,s32_raw,22,2,__frameset0:1 __lshrs:1
+Os,u32_shift,22,2,__frameset0:1 __lshru:1
+Os,s32_bias,68,4,__frameset0:1 __ladd:1 __lcmpzero:1 __lshrs:1
+Os,s32_mag,78,7,__frameset0:1 __ladd:1 __lcmpzero:1 __lneg:1 __lshrs:1 __lshru:1 __lxor:1
+Os,s32_d2,22,2,__frameset0:1 __ldivs:1
+Os,u32_d2,22,2,__frameset0:1 __lshru:1
+Os,s32_d16,22,2,__frameset0:1 __ldivs:1
+Os,u32_d16,22,2,__frameset0:1 __lshru:1
+Os,s32_d1024,22,2,__frameset0:1 __ldivs:1
+Os,u32_d1024,22,2,__frameset0:1 __lshru:1
+O2,hit_ref,336,7,__imulu:3 __ldivs:2 __lsub:2
+O2,hit_bias,426,11,__imulu:3 __ladd:2 __lcmpzero:2 __lshru:2 __lsub:2
+O2,hit_early,356,7,__imulu:3 __ldivs:2 __lsub:2
+O2,hit_native,318,5,__idivs:2 __imulu:3
+O2,hit_combo,227,7,__imulu:3 __ishru:2 __ixor:2
+O2,hit_empty,10,0,
+O2,hit_adl,174,0,
+O2,s32_adl,30,0,
+O2,s16_empty,11,0,
+O2,s16_div,19,1,__sdivs:1
+O2,u16_div,14,0,
+O2,s16_raw,17,1,__sshrs:1
+O2,u16_shift,14,0,
+O2,s16_bias,58,1,__ishrs:1
+O2,s16_mag,84,0,
+O2,s16_d2,19,1,__sdivs:1
+O2,u16_d2,17,1,__sshru:1
+O2,s16_d16,19,1,__sdivs:1
+O2,u16_d16,17,1,__sshru:1
+O2,s16_d1024,19,1,__sdivs:1
+O2,u16_d1024,17,1,__sshru:1
+O2,s24_empty,11,0,
+O2,s24_div,19,1,__idivs:1
+O2,u24_div,17,1,__ishru:1
+O2,s24_raw,17,1,__ishrs:1
+O2,u24_shift,17,1,__ishru:1
+O2,s24_bias,44,1,__ishrs:1
+O2,s24_mag,74,2,__ishru:1 __ixor:1
+O2,s24_d2,19,1,__idivs:1
+O2,u24_d2,17,1,__ishru:1
+O2,s24_d16,19,1,__idivs:1
+O2,u24_d16,17,1,__ishru:1
+O2,s24_d1024,19,1,__idivs:1
+O2,u24_d1024,17,1,__ishru:1
+O2,s32_empty,14,0,
+O2,s32_div,23,1,__ldivs:1
+O2,u32_div,23,1,__lshru:1
+O2,s32_raw,23,1,__lshrs:1
+O2,u32_shift,23,1,__lshru:1
+O2,s32_bias,73,3,__ladd:1 __lcmpzero:1 __lshrs:1
+O2,s32_mag,90,6,__ladd:1 __lcmpzero:1 __lneg:1 __lshrs:1 __lshru:1 __lxor:1
+O2,s32_d2,23,1,__ldivs:1
+O2,u32_d2,23,1,__lshru:1
+O2,s32_d16,23,1,__ldivs:1
+O2,u32_d16,23,1,__lshru:1
+O2,s32_d1024,23,1,__ldivs:1
+O2,u32_d1024,23,1,__lshru:1
+O3,hit_ref,336,7,__imulu:3 __ldivs:2 __lsub:2
+O3,hit_bias,443,11,__imulu:3 __ladd:2 __lcmpzero:2 __lshru:2 __lsub:2
+O3,hit_early,356,7,__imulu:3 __ldivs:2 __lsub:2
+O3,hit_native,318,5,__idivs:2 __imulu:3
+O3,hit_combo,228,7,__imulu:3 __ishru:2 __ixor:2
+O3,hit_empty,10,0,
+O3,hit_adl,174,0,
+O3,s32_adl,30,0,
+O3,s16_empty,11,0,
+O3,s16_div,19,1,__sdivs:1
+O3,u16_div,14,0,
+O3,s16_raw,17,1,__sshrs:1
+O3,u16_shift,14,0,
+O3,s16_bias,66,2,__ishrs:2
+O3,s16_mag,84,0,
+O3,s16_d2,19,1,__sdivs:1
+O3,u16_d2,17,1,__sshru:1
+O3,s16_d16,19,1,__sdivs:1
+O3,u16_d16,17,1,__sshru:1
+O3,s16_d1024,19,1,__sdivs:1
+O3,u16_d1024,17,1,__sshru:1
+O3,s24_empty,11,0,
+O3,s24_div,19,1,__idivs:1
+O3,u24_div,17,1,__ishru:1
+O3,s24_raw,17,1,__ishrs:1
+O3,u24_shift,17,1,__ishru:1
+O3,s24_bias,44,1,__ishrs:1
+O3,s24_mag,74,2,__ishru:1 __ixor:1
+O3,s24_d2,19,1,__idivs:1
+O3,u24_d2,17,1,__ishru:1
+O3,s24_d16,19,1,__idivs:1
+O3,u24_d16,17,1,__ishru:1
+O3,s24_d1024,19,1,__idivs:1
+O3,u24_d1024,17,1,__ishru:1
+O3,s32_empty,14,0,
+O3,s32_div,23,1,__ldivs:1
+O3,u32_div,23,1,__lshru:1
+O3,s32_raw,23,1,__lshrs:1
+O3,u32_shift,23,1,__lshru:1
+O3,s32_bias,73,3,__ladd:1 __lcmpzero:1 __lshrs:1
+O3,s32_mag,90,6,__ladd:1 __lcmpzero:1 __lneg:1 __lshrs:1 __lshru:1 __lxor:1
+O3,s32_d2,23,1,__ldivs:1
+O3,u32_d2,23,1,__lshru:1
+O3,s32_d16,23,1,__ldivs:1
+O3,u32_d16,23,1,__lshru:1
+O3,s32_d1024,23,1,__ldivs:1
+O3,u32_d1024,23,1,__lshru:1

@@ -1,0 +1,21 @@
+level,function,calls
+Oz,div256,__frameset0 __ldivs
+Oz,delta,__frameset0 __lsub __ldivs
+Oz,logical,__frameset0 __lshru
+Oz,native,__frameset0 __idivs
+Oz,bias,__frameset0 __lcmpzero __ladd __lshrs
+Os,div256,__frameset0 __ldivs
+Os,delta,__frameset0 __lsub __ldivs
+Os,logical,__frameset0 __lshru
+Os,native,__frameset0 __idivs
+Os,bias,__frameset0 __lcmpzero __ladd __lshrs
+O2,div256,__ldivs
+O2,delta,__lsub __ldivs
+O2,logical,__lshru
+O2,native,__idivs
+O2,bias,__lcmpzero __ladd __lshrs
+O3,div256,__ldivs
+O3,delta,__lsub __ldivs
+O3,logical,__lshru
+O3,native,__idivs
+O3,bias,__lcmpzero __ladd __lshrs

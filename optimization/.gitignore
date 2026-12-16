@@ -1,0 +1,8 @@
+/build/
+!/bin/hit-Oz.bin
+!/bin/hit-Os.bin
+!/bin/hit-O2.bin
+!/bin/hit-O3.bin
+!/game/ago-ref.bin
+!/game/ago-adl.bin
+__pycache__/

@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Compare linked game binaries tick by tick, substituting only external I/O."""
+import ctypes as ct
+import hashlib
+from pathlib import Path
+import re
+import subprocess
+from cpu import cpu, ram, read, word
+
+FRAMES = 1200
+HOOK = ct.CFUNCTYPE(None, ct.c_uint32, ct.c_uint32)
+HIT = ct.CFUNCTYPE(None, ct.c_uint32)
+
+
+def load_game(variant):
+    base = Path('build') / variant
+    data = (base/'agonoids.bin').read_bytes()
+    if variant != 'combo':
+        assert data == Path(f'game/ago-{variant}.bin').read_bytes()
+    table = (base/'agonoids.map').read_text()
+    addr = {s:int(n,16) for n,s in re.findall(r'^\s*(0x\w+)\s+_(\w+)$',table,re.M)}
+    assert ('hit_adl' in addr) == (variant == 'adl')
+    sections = {s:(int(n,16),int(size,16)) for s,n,size in re.findall(
+        r'^ \.(data|bss)\s+(0x\w+)\s+(0x\w+)\s+\S+/main\.o$',table,re.M)}
+    obj = subprocess.check_output(['ez80-none-elf-nm',f'build/{variant}-obj/main.o'],text=True)
+    offsets = {s:int(n,16) for n,s in re.findall(r'^(\w+) b _(\w+)$',obj,re.M)}
+    cmd = sections['bss'][0] + offsets['cmd']
+    for offset,name in re.findall(r'^(\w+) t _(\w+)$',obj,re.M):
+        addr[name] = addr['main'] + int(offset,16)
+    for section,code in [('bss','b'),('data','d')]:
+        for offset,name in re.findall(r'^(\w+) '+code+r' _(\w+)$',obj,re.M):
+            addr[name] = sections[section][0] + int(offset,16)
+    ct.memset(ram,0,len(ram))
+    ram[0x40000:0x40000+len(data)] = data
+
+    # Stub VDP and SD operations in RAM only; no keyboard/joystick activity.
+    for name,pc in addr.items():
+        if name.startswith('vdp_') or name in ('mos_puts','getsysvar_time','resetJoysticks','hs_load'):
+            ram[pc] = 0xc9
+    pc = addr['getJoystickButtons']
+    ram[pc:pc+5] = b'\x21\xff\xff\xff\xc9'  # LD HL,-1; RET
+    pc = addr['vdp_getKeyMap']
+    ram[pc:pc+2] = b'\xaf\xc9'              # XOR A; RET
+    for key,name in [('clock_pc','getsysvar_time'),('key_pc','vdp_getKeyCode'),('puts_pc','mos_puts')]:
+        ct.c_uint32.in_dll(cpu,key).value = addr[name]
+    return addr,sections,cmd
+
+
+def script_args(seed, wave, prefix=''):
+    scripts = []
+    for kind in ('ref','adl'):
+        load,run = Path(f'game/{prefix}{kind}{wave}.txt').read_text().splitlines()
+        assert load == f'LOAD /ago-{kind}.bin' and run.startswith('RUN . ')
+        scripts.append(run.split()[2:])
+    assert scripts[0] == scripts[1]
+    args = ['agonoids',*scripts[0]]
+    assert f'--seed={seed}' in args and f'--start-wave={wave}' in args
+    return args
+
+
+def run_game(addr, args, limit, frame, hook, hook_pc, clock=None):
+    ct.c_uint32.in_dll(cpu,'frame_limit').value = limit
+    ptr = 0x80100
+    for i,arg in enumerate(args):
+        buf = arg.encode()+b'\0'
+        ram[0x80000+3*i:0x80003+3*i] = word(ptr)
+        ram[ptr:ptr+len(buf)] = buf
+        ptr += len(buf)
+
+    ct.c_uint32.in_dll(cpu,'hit_pc').value = hook_pc
+    callbacks = {'game_frame':frame, 'game_hit':hook, 'game_clock':clock}
+    for key,callback in callbacks.items():
+        ct.c_void_p.in_dll(cpu,key).value = ct.cast(callback,ct.c_void_p).value
+    try:
+        return cpu.invoke(addr['main'],word(len(args))+word(0x80000),6)
+    finally:
+        for key in callbacks:
+            ct.c_void_p.in_dll(cpu,key).value = None
+
+
+def trace(variant, seed, wave):
+    addr,sections,cmd = load_game(variant)
+    args = script_args(seed,wave)
+    ticks = []
+    invalid = []
+    calls = 0
+
+    @HIT
+    def hit(sp):
+        nonlocal calls
+        calls += 1
+        r = read(sp+9)
+        for ptr in (read(sp+3),read(sp+6)):
+            if ptr+15 > len(ram) or read(ptr,4) >= 640*256 or read(ptr+4,4) >= 480*256 or r > 50:
+                invalid.append((len(ticks)+1,ptr,r))
+
+    @HOOK
+    def frame(sp, cycles):
+        # All of main.o's mutable state, including RNG, bodies, autopilot,
+        # score, diagnostic text and the entire rendering command buffer.
+        state = hashlib.sha256()
+        for section in ('data','bss'):
+            start,size = sections[section]
+            state.update(ct.string_at(ct.addressof(ram)+start,size))
+        ticks.append((state.digest(),read(sp+3),read(sp+6),cycles))
+
+    result = run_game(addr,args,FRAMES,frame,hit,addr.get('hit_adl',0xffffffff))
+    if variant == 'adl':
+        assert calls > 0 and not invalid, (calls,invalid[:5])
+    assert result & 0xffffff == 0 and len(ticks) == FRAMES, (variant,result,len(ticks))
+    assert all(p == cmd and 0 < n <= 4096 for _,p,n,_ in ticks)
+    assert len({digest for digest,_,_,_ in ticks}) > FRAMES//2
+    assert b'AUTO FULL/FAST' in bytes(ram[cmd:cmd+4096])
+    return [(digest,n) for digest,_,n,_ in ticks], ticks[-1][3]-ticks[0][3], calls
+
+
+if __name__ == '__main__':
+    for seed,wave in [(123,1),(4242,10)]:
+        for variant in ('ref','adl','combo'):
+            frames,cycles,calls = trace(variant,seed,wave)
+            if variant == 'ref':
+                expected = frames
+            for i,(before,after) in enumerate(zip(expected,frames),1):
+                if before != after:
+                    raise RuntimeError(f'{variant} seed={seed} wave={wave} mismatch at tick {i}')
+            digest = hashlib.sha256(b''.join(d+word(n) for d,n in frames)).hexdigest()
+            print(variant,seed,wave,len(frames),digest,cycles,calls or '-',flush=True)

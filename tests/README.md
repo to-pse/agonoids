@@ -2,6 +2,10 @@
 
 The project includes host-side C tests for autopilot and text formatting, and a target-side [setflag regression suite](setflag/README.md). Manual gameplay checks remain necessary. Run on both emulator and real Console8 where practical.
 
+Collision: `make -C optimization test` runs the host sweep. `make -C optimization cpu trace CEMU=/path/to/CEmu/core` verifies the linked eZ80 kernels and compares seeded game states and rendering commands across all three implementations. See [build, runtime review and hardware A/B procedure](../optimization/GAME.md).
+
+Benchmark: `make -C optimization benchmark-test CEMU=/path/to/CEmu/core` checks both 3,600-tick scenarios, catch-up, clock wrap, ESC, game over, the final state hash, frame submissions and the result page. On hardware follow the [benchmark protocol](../optimization/BENCHMARK.md).
+
 ## Manual smoke tests
 
 - Build and launch; verify title version, both joystick ports and highscore screen.

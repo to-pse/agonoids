@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 #include "../include/options.h"
+#include "../include/benchmark.h"
+#include "../include/hit.h"
 #include "../include/version.h"
 #include "../include/vectorfont.h"
 #include "../include/textformat.h"
@@ -51,9 +53,6 @@ static void init(void)
 static void init_hud_ship(void){int x[]={0,-4,0,4,0},y[]={-7,5,3,5,-7};upload(HUD_SHIP,x,y,5);}
 static void init_ufo(void){int x[]={-22,-10,-6,6,10,22,10,-10,-22,22},y[]={0,-7,-15,-15,-7,0,7,7,0,0};upload(UFO,x,y,10);for(int i=0;i<10;i++){x[i]/=2;y[i]/=2;}upload(UFO+1,x,y,10);}
 static void fence(void){vdp_flush_drawing_commands();vdp_request_pixel_colour(0,0,true);}
-#define Q 256L
-#define W (640L*Q)
-#define H (480L*Q)
 #define NR 28
 #define NS 4
 #define NP 16
@@ -83,7 +82,16 @@ static unsigned random16(void){rng^=(uint16_t)(rng<<7);rng^=rng>>9;rng^=(uint16_
 static int randrange(int n){return random16()%n;}
 static int16_t clamp(int v,int m){return v>m?m:v< -m?-m:v;}
 static void move(Body *b){b->x+=b->vx;b->y+=b->vy;if(b->x<0)b->x+=W;if(b->x>=W)b->x-=W;if(b->y<0)b->y+=H;if(b->y>=H)b->y-=H;}
+#if defined(AGONOIDS_HIT_REF)
+#define HIT_NAME "REF"
 static int hit(const Body *a,const Body *b,int r){int x=(int)((a->x-b->x)/Q),y=(int)((a->y-b->y)/Q);if(x>320)x-=640;if(x< -320)x+=640;if(y>240)y-=480;if(y< -240)y+=480;if(x>r||x< -r||y>r||y< -r)return 0;return x*x+y*y<=r*r;}
+#elif defined(AGONOIDS_HIT_COMBO) || !defined(AGONDEV)
+#define HIT_NAME "COMBO"
+#define hit hit_combined
+#else
+#define HIT_NAME "ADL"
+#define hit hit_adl
+#endif
 static void spawn(int k,int32_t x,int32_t y){for(int i=0;i<NR;i++)if(!rocks[i].life){Body *b=&rocks[i];*b=(Body){x,y,randrange(401)-200,randrange(401)-200,1,k};b->variant=randrange(3);if(!b->vx&&!b->vy)b->vx=100;return;}}
 static void burst(int32_t x,int32_t y){int n=0;for(int i=0;i<NP&&n<6;i++)if(!parts[i].life){parts[i]=(Body){x,y,randrange(1001)-500,randrange(1001)-500,20,0};n++;}}
 static void respawn(int i){auto_set_timing(&autopilot,options.auto_timing);if(options.sound)sound_thrust_stop(i);hyper_ticks=hyper_cool=0;ships[i]=(Ship){.b={.x=320L*Q,.y=240L*Q,.life=1},.angle=0,.shield=120};}
@@ -103,11 +111,11 @@ static void update_ufo(Ship *s){
  if(!--ufo_turn){ufo.vy=(randrange(3)-1)*(ufo.kind?384:256);ufo_turn=30+randrange(60);}
  ufo_audio_tick();
  if(!--ufo_fire){int a=randrange(64);if(ufo.kind){int32_t x=(s->b.x-ufo.x)/Q,y=(s->b.y-ufo.y)/Q;int32_t best=-2147483647L;for(int k=0;k<64;k++){int32_t dot=x*dx[k]+y*dy[k];if(dot>best){best=dot;a=k;}}int spread=level<=3?8:level<=6?6:level<=9?4:3;a=(a+64+randrange(2*spread+1)-spread)&63;}for(int i=0;i<NU;i++)if(!enemy[i].life){enemy[i]=(Body){ufo.x,ufo.y,dx[a]*5,dy[a]*5,100,0,0};if(options.sound)vdp_audio_play_note(5,35,600,70);break;}ufo_fire=ufo.kind?48+randrange(43):90+randrange(61);}
- for(int i=0;i<NS;i++)if(shots[i].life&&hit(&shots[i],&ufo,ufo.kind?12:23)){shots[i].life=0;award(ufo.kind?1000:200);kill_ufo();break;}
+ for(int i=0;i<NS;i++)if(shots[i].life&&hit(&shots[i],&ufo,HIT_SHOT_UFO(ufo.kind))){shots[i].life=0;award(ufo.kind?1000:200);kill_ufo();break;}
  }}
  /* UFO hull and enemy projectiles collide with rocks, without score credit. */
- if(ufo.life)for(int k=0;k<NR;k++)if(rocks[k].life&&hit(&ufo,&rocks[k],28-9*rocks[k].kind+(ufo.kind?11:22))){kill_ufo();kill_rock(k,0);break;}
- for(int i=0;i<NU;i++)if(enemy[i].life){Body *q=&enemy[i];move(q);q->life--;if(q->life)for(int k=0;k<NR;k++)if(rocks[k].life&&hit(q,&rocks[k],28-9*rocks[k].kind)){q->life=0;kill_rock(k,0);break;}}
+ if(ufo.life)for(int k=0;k<NR;k++)if(rocks[k].life&&hit(&ufo,&rocks[k],HIT_UFO_ROCK(rocks[k].kind,ufo.kind))){kill_ufo();kill_rock(k,0);break;}
+ for(int i=0;i<NU;i++)if(enemy[i].life){Body *q=&enemy[i];move(q);q->life--;if(q->life)for(int k=0;k<NR;k++)if(rocks[k].life&&hit(q,&rocks[k],HIT_ROCK(rocks[k].kind))){q->life=0;kill_rock(k,0);break;}}
 }
 static void update(unsigned bmask){
  if(options.sound)sound_tick();
@@ -126,10 +134,10 @@ static void update(unsigned bmask){
  }
  for(int i=0;i<NR;i++)if(rocks[i].life)move(&rocks[i]);
  for(int i=0;i<NP;i++)if(parts[i].life){move(&parts[i]);parts[i].life--;}
- for(int i=0;i<NS;i++)if(shots[i].life){Body *q=&shots[i];move(q);q->life--;for(int k=0;k<NR;k++)if(rocks[k].life&&hit(q,&rocks[k],28-9*rocks[k].kind)){q->life=0;kill_rock(k,1);break;}}
+ for(int i=0;i<NS;i++)if(shots[i].life){Body *q=&shots[i];move(q);q->life--;for(int k=0;k<NR;k++)if(rocks[k].life&&hit(q,&rocks[k],HIT_ROCK(rocks[k].kind))){q->life=0;kill_rock(k,1);break;}}
  update_ufo(s);
- if(!hyper_ticks&&!s->shield){int collision=ufo.life&&hit(b,&ufo,ufo.kind?20:30);if(collision)kill_ufo();for(int i=0;i<NU;i++)if(enemy[i].life&&hit(b,&enemy[i],10)){enemy[i].life=0;collision=1;}if(collision){burst(b->x,b->y);if(options.sound)sound_explosion();if(--lives==0){over=1;return;}respawn(0);}}
- int alive=0;unsigned mass=0;for(int k=0;k<NR;k++)if(rocks[k].life){alive++;mass+=4u>>rocks[k].kind;if(!hyper_ticks&&!s->shield&&hit(b,&rocks[k],36-9*rocks[k].kind)){burst(b->x,b->y);if(options.sound)sound_explosion();if(--lives==0){over=1;released=0;return;}respawn(0);}}
+ if(!hyper_ticks&&!s->shield){int collision=ufo.life&&hit(b,&ufo,HIT_SHIP_UFO(ufo.kind));if(collision)kill_ufo();for(int i=0;i<NU;i++)if(enemy[i].life&&hit(b,&enemy[i],HIT_SHIP_ENEMY)){enemy[i].life=0;collision=1;}if(collision){burst(b->x,b->y);if(options.sound)sound_explosion();if(--lives==0){over=1;return;}respawn(0);}}
+ int alive=0;unsigned mass=0;for(int k=0;k<NR;k++)if(rocks[k].life){alive++;mass+=4u>>rocks[k].kind;if(!hyper_ticks&&!s->shield&&hit(b,&rocks[k],HIT_SHIP_ROCK(rocks[k].kind))){burst(b->x,b->y);if(options.sound)sound_explosion();if(--lives==0){over=1;released=0;return;}respawn(0);}}
  if(!alive){level++;wave();mass=wave_mass;}
  if(options.sound)sound_pulse_tick(mass,wave_mass,alive==1);
 }
@@ -197,6 +205,16 @@ static unsigned keyboard_buttons(void){
 }
 static void enter(int state){if(screen==SCORES&&state!=SCORES)highlight_rank=-1;if(state!=PLAY){ufo_audio_stop();if(options.sound){sound_thrust_stop(0);sound_pulse_stop();}}if(state==PLAY)diag_reset();if(state==TITLE)title_init();screen=state;age=0;repeat_age=0;repeat_dir=0;}
 static void start_game(bool restore){if(restore)options=startup_config;newgame();save_failed=0;enter(PLAY);}
+static void play_tick(unsigned b){
+ if(options.auto_mode!=AUTO_OFF){
+  auto_used=true;
+  if(!hyper_ticks)b=auto_control(&autopilot,options.auto_mode,&ships[0],rocks,NR,&ufo,enemy,NU,b,options.hyperspace&&hyper_cool<=1&&!hyper_down,dx,dy);
+  else b=0;
+ }
+ update(b);
+ if(options.sound){if(over||hyper_ticks)sound_thrust_stop(0);else sound_thrust(0,ships[0].thrust);}
+ if(over)enter(GAMEOVER);
+}
 static void arcade_tick(uint16_t j){unsigned keys=keyboard_buttons();unsigned fire=fire_ports(j)|((keys&16)?4:0),fire_edge=fire&~previous_fire;previous_fire=fire;
  if(screen==TITLE||screen==SCORES){if(fire_edge&3)active_port=(fire_edge&1)?1:2;}
  j=selected_joystick(j);unsigned b=buttons(j)|keys,edge=b&~previous;previous=b;age++;
@@ -212,7 +230,7 @@ static void arcade_tick(uint16_t j){unsigned keys=keyboard_buttons();unsigned fi
  bool d_down=(vdp_getKeyMap(6)&4)!=0;
  if(d_down&&!diag_key_down){options.diagnostics=!options.diagnostics;diag_reset();}
  diag_key_down=d_down;
- if(screen==PLAY){if(options.auto_mode!=AUTO_OFF){auto_used=true;if(!hyper_ticks)b=auto_control(&autopilot,options.auto_mode,&ships[0],rocks,NR,&ufo,enemy,NU,b,options.hyperspace&&hyper_cool<=1&&!hyper_down,dx,dy);else b=0;}update(b);if(options.sound){if(over||hyper_ticks)sound_thrust_stop(0);else sound_thrust(0,ships[0].thrust);}if(over)enter(GAMEOVER);return;}
+ if(screen==PLAY){play_tick(b);return;}
  if(options.sound)sound_tick();
  if(screen==TITLE)for(int i=0;i<TITLE_ROCKS;i++)move(&title_rocks[i]);
  if(screen==TITLE||screen==SCORES){if(fire_edge){start_game(false);}else if(age>=480)enter(screen==TITLE?SCORES:TITLE);return;}
@@ -239,4 +257,101 @@ static unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
  for(int i=0;i<3;i++){line[0]=initials[i];line[1]=0;int x=244+i*60;p=vectorfont_append(p,x,205,48,i==position?3:2,line);if(i==position){p=colour(p,3);p=plot(p,4,x+6,270);p=plot(p,1,10,-10);p=plot(p,1,10,10);}}
  p=center(p,320,12,1,"UP/DOWN: LETTER  LEFT/RIGHT: POSITION");p=center(p,365,20,2,"FIRE / SPACE: NEXT / SAVE");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"AUTO SAVE IN ");text_uint(&tf,(unsigned long)((INITIALS_TIMEOUT-initials_idle+59)/60),2,' ');text_add(&tf," SEC");}p=center(p,425,12,1,line);}
  *p++=23;*p++=0;*p++=0xc3;return p-cmd;}
-int main(int argc,char **argv){int parsed=options_parse(argc,argv);if(parsed)return parsed<0?1:0;startup_config=options;vdp_mode(129);vdp_set_pixel_coordinates();vdp_cursor_enable(false);vdp_define_colour(0,255,0,0,0);vdp_define_colour(1,255,170,170,170);vdp_define_colour(2,255,255,255,255);vdp_define_colour(3,255,255,0,0);init();init_ufo();init_hud_ship();vectorfont_init();resetJoysticks();if(options.sound){sound_init();vdp_audio_enable_channel(4);vdp_audio_enable_channel(5);vdp_audio_enable_channel(6);vdp_audio_set_waveform(6,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(4,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(5,VDP_AUDIO_WAVEFORM_SQUARE);}hs_load();uint16_t initial_joy=getJoystickButtons();unsigned initial_keys=keyboard_buttons();previous=buttons(initial_joy)|initial_keys;previous_fire=fire_ports(initial_joy)|((initial_keys&16)?4:0);auto_key_down=(vdp_getKeyMap(8)&2)!=0;timing_key_down=(vdp_getKeyMap(4)&8)!=0;diag_key_down=(vdp_getKeyMap(6)&4)!=0;if(startup_config.auto_mode!=AUTO_OFF)start_game(true);else enter(TITLE);fence();uint32_t last=getsysvar_time(),report=last;unsigned frames=0,fps10=0;while(vdp_getKeyCode()!=27){uint32_t now=getsysvar_time(),ticks=(now-last)/2;if(!ticks)continue;last+=ticks*2;if(ticks>8)ticks=8;while(ticks--)arcade_tick(getJoystickButtons());if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}unsigned n=(screen==PLAY||screen==GAMEOVER)?render():menu_render();mos_puts((const char*)cmd,n,0);if(options.diagnostics&&screen==PLAY){frames++;now=getsysvar_time();if(now-report>=120){fps10=(unsigned)((uint32_t)frames*1200/(now-report));diag_report(fps10);frames=0;report=now;}}else if(options.diagnostics){frames=0;report=getsysvar_time();}}if(options.sound){ufo_audio_stop();sound_shutdown();vdp_audio_disable_channel(4);vdp_audio_disable_channel(5);vdp_audio_disable_channel(6);}fence();for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);vectorfont_shutdown();vdp_mode(0);vdp_cursor_enable(true);return 0;}
+
+/* FNV-1a over the final simulation state only. The ADL Body/Ship arrays
+ * have no padding. Hash pilot fields separately, never addresses or clocks. */
+static uint32_t hash_bytes(uint32_t hash,const void *data,size_t n){
+ const uint8_t *p=data;
+ /* AgonDev 0.23 -Oz reads one byte ahead with (hash ^ *p++) here. */
+ for(size_t i=0;i<n;++i)hash=(hash^p[i])*16777619UL;
+ return hash;
+}
+static uint32_t state_hash(const Benchmark *b){
+ _Static_assert(sizeof(Ship)==sizeof(Body)+4,"check benchmark Ship layout");
+ uint32_t hash=2166136261UL;
+#define HASH(x) hash=hash_bytes(hash,&(x),sizeof(x))
+ HASH(b->ticks);HASH(b->game_overs);HASH(rng);HASH(score);HASH(bonus);
+ HASH(lives);HASH(level);HASH(wave_mass);HASH(over);
+ HASH(hyper_ticks);HASH(hyper_cool);HASH(hyper_down);
+ HASH(ships[0]);HASH(rocks);HASH(shots);HASH(parts);HASH(ufo);HASH(enemy);
+ HASH(ufo_wait);HASH(ufo_fire);HASH(ufo_turn);
+ HASH(autopilot.timing);HASH(autopilot.wait);HASH(autopilot.angle);
+ HASH(autopilot.evade_wait);HASH(autopilot.escape_angle);HASH(autopilot.emergency);
+ HASH(autopilot.turn_phase);HASH(autopilot.turn_lock);HASH(autopilot.turn_direction);
+#undef HASH
+ return hash;
+}
+
+static size_t run_benchmark(void){
+ Benchmark b={0};
+ start_game(true);
+ fence();
+ uint32_t last=getsysvar_time();
+ b.start=b.last=b.window_start=last;
+ while(b.ticks<benchmark_ticks){
+  if(vdp_getKeyCode()==27)return 0;
+  uint32_t ticks=(getsysvar_time()-last)/2;
+  if(!ticks)continue;
+  last+=ticks*2;
+  if(ticks>8)ticks=8;
+  unsigned count=(unsigned)ticks, remaining=benchmark_ticks-b.ticks;
+  if(count>remaining)count=remaining;
+  b.ticks+=count;
+  while(count--){
+   if(over)start_game(true); /* no menu or idle ticks between rounds */
+   play_tick(0);
+   if(over)++b.game_overs;
+  }
+  unsigned n=render();
+  mos_puts((const char*)cmd,n,0);
+  benchmark_frame(&b,getsysvar_time());
+ }
+ return benchmark_report(&b,HIT_NAME,state_hash(&b),cmd,sizeof cmd);
+}
+
+static void run_interactive(void){
+ hs_load();
+ uint16_t initial_joy=getJoystickButtons();unsigned initial_keys=keyboard_buttons();
+ previous=buttons(initial_joy)|initial_keys;previous_fire=fire_ports(initial_joy)|((initial_keys&16)?4:0);
+ auto_key_down=(vdp_getKeyMap(8)&2)!=0;timing_key_down=(vdp_getKeyMap(4)&8)!=0;diag_key_down=(vdp_getKeyMap(6)&4)!=0;
+ if(startup_config.auto_mode!=AUTO_OFF)start_game(true);else enter(TITLE);
+ fence();
+ uint32_t last=getsysvar_time(),report=last;unsigned frames=0,fps10=0;
+ while(vdp_getKeyCode()!=27){
+  uint32_t now=getsysvar_time(),ticks=(now-last)/2;
+  if(!ticks)continue;
+  last+=ticks*2;if(ticks>8)ticks=8;
+  while(ticks--)arcade_tick(getJoystickButtons());
+  if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}
+  unsigned n=(screen==PLAY||screen==GAMEOVER)?render():menu_render();
+  mos_puts((const char*)cmd,n,0);
+  if(options.diagnostics&&screen==PLAY){
+   frames++;now=getsysvar_time();
+   if(now-report>=120){fps10=(unsigned)((uint32_t)frames*1200/(now-report));diag_report(fps10);frames=0;report=now;}
+  }else if(options.diagnostics){frames=0;report=getsysvar_time();}
+ }
+}
+
+int main(int argc,char **argv){
+ int parsed=options_parse(argc,argv);if(parsed)return parsed<0?1:0;
+ startup_config=options;
+ vdp_mode(129);vdp_set_pixel_coordinates();vdp_cursor_enable(false);
+ vdp_define_colour(0,255,0,0,0);vdp_define_colour(1,255,170,170,170);vdp_define_colour(2,255,255,255,255);vdp_define_colour(3,255,255,0,0);
+ init();init_ufo();init_hud_ship();vectorfont_init();resetJoysticks();
+ if(options.sound){
+  sound_init();vdp_audio_enable_channel(4);vdp_audio_enable_channel(5);vdp_audio_enable_channel(6);
+  vdp_audio_set_waveform(6,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(4,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(5,VDP_AUDIO_WAVEFORM_SQUARE);
+ }
+ size_t report=0;
+ if(benchmark_ticks)report=run_benchmark();else run_interactive();
+ if(options.sound){ufo_audio_stop();sound_shutdown();vdp_audio_disable_channel(4);vdp_audio_disable_channel(5);vdp_audio_disable_channel(6);}
+ if(report){
+  mos_puts((const char*)cmd,report,0);
+  while(vdp_getKeyCode()!=27){}
+ }
+ fence();
+ for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);
+ for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);
+ vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);
+ vectorfont_shutdown();vdp_mode(0);vdp_cursor_enable(true);return 0;
+}

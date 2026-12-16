@@ -45,10 +45,16 @@ Emergency avoidance can bypass steering limits. Press D to toggle diagnostics; t
 For continuous demonstrations, load the game in MOS and run:
 
 ```text
-RUN --auto=full --auto-timing=relaxed
+RUN . --auto=full --auto-timing=relaxed
 ```
 
 A non-OFF startup mode skips the title and restarts automatically after the two-second GAME OVER display. Each restart restores the original command-line options; an explicit seed is reapplied, otherwise the gameplay PRNG continues. Escape exits. Use `--auto=off|evade|fire|full` and `--auto-timing=fast|relaxed|slow` to select startup settings.
+
+## Fixed-tick benchmark
+
+After `LOAD /agonoids.bin`, use `RUN . --benchmark=3600`. The benchmark runs 3,600 gameplay ticks with normal double buffering, then holds a single results page until Escape. Escape also cancels a running test. Defaults: seed 123, wave 1, three lives, FULL/FAST, sound off. Override with the usual `--seed`, `--start-wave`, `--lives`, `--auto`, `--auto-timing` or `--sound` options. Only Escape is read during a benchmark. No live diagnostics or highscore access.
+
+See the [Console8 benchmark protocol](optimization/BENCHMARK.md) for REF/ADL builds, MOS scripts, timing and state hashes.
 
 ## Release and development
 
