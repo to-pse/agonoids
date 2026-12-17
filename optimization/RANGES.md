@@ -24,7 +24,7 @@ Die `bias`-Variante behält das Vorzeichen bei: `trunc(d/256) = (d + (d < 0 ? 25
 | 256 / 257 | 1 | 1 | positive Werte |
 | 161.152 (= 629,5 px) | 629 | 629 | nach X-Fold −11, nicht −10 |
 
-Der letzte Fall ergibt bei `dy=0, r=10` **keinen** Treffer. Erst in Q8 zu falten und dann zu kürzen ergäbe dagegen `trunc(-10,5) = -10` und einen Treffer. Auch das getrennte Kürzen beider Positionen vor der Differenzbildung verliert den Übertrag aus den Nachkommabits. Beide Umstellungen scheiden für dieses Release-Experiment aus. Die Angleichung mit dem Autopiloten wäre eine gesonderte Spielregeländerung.
+Der letzte Fall ergibt bei `dy=0, r=10` **keinen** Treffer. Erst in Q8 zu falten und dann zu kürzen ergäbe dagegen `trunc(-10,5) = -10` und einen Treffer. Auch das getrennte Kürzen beider Positionen vor der Differenzbildung verliert den Übertrag aus den Nachkommabits. Die Angleichung mit dem [Autopiloten](#autopilot) wäre eine gesonderte Spielregeländerung.
 
 Für einen späteren Vergleich direkt in Q8 wären die exakten gültigen Intervalle `abs(d) < (r+1)·256` oder `abs(d) ≥ (S-r)·256`, mit **unterschiedlicher** Inklusivität. Ein bloßer Vergleich mit `r·256` verwirft z. B. `r·256+1` zu früh.
 
@@ -41,7 +41,8 @@ Signed ADL-`int`: −8.388.608…8.388.607. Die folgenden Grenzen sind bewusst k
 | [`update()`](../src/main.c#L143-L166) | `abs(dx/dy) ≤ 256`. Vor dem Clamp maximal `1.024+32=1.056`, danach ±1.024; Dämpfung `m+127 ≤ 1.151`. Spielerschuss maximal `1.024+8·256=3.072`. Hyperspace-Ziele höchstens `639·256` und `479·256`. |
 | [`update_ufo()`](../src/main.c#L120-L142) | Kleines UFO X maximal `448+64·10=1.088`, großes 576; Y maximal 384, Projektile ±1.280. Bei Austritt ist X vor dem Entfernen höchstens 164.927 bzw. mindestens −1.088. Der Y-Bereich wird auf `[5.120,117.760]` begrenzt. Bei der Erzeugung verbreitert `level` das Vorzeichenprodukt auf unsigned; siehe [Bewertung](NATIVE24.md). |
 | Kleines UFO, Zielsuche | Die **ungefaltete** Q8-Differenz wird vor dem Skalarprodukt durch 256 geteilt. Damit gilt `abs(dot) ≤ (639+479)·256=286.208`. Das Skalarprodukt direkt mit den Q8-Positionen wäre nicht 24-Bit-sicher. |
-| [`title_init()`](../src/main.c#L206-L214) | Richtung × Geschwindigkeit höchstens `256·120=30.720`, danach durch 256 geteilt. Positionen und Wrap wie im Spiel. |
+| [`title_init()`](../src/main.c#L256-L264) | Richtung × Geschwindigkeit höchstens `256·120=30.720`, danach durch 256 geteilt. Positionen und Wrap wie im Spiel. |
+| [`render_pixel()`](../src/main.c#L183-L199) | `int32_t` Q8 → `int` in [−8.388.608, 8.388.607]. Korrektur um +1 nur bei negativem ganzzahligem Anteil und Rest ≠ 0. [Nachweis und Tests](RENDERER.md#arithmetik-und-maschinencode). |
 | Quadratabstände | Selbst die Halbdistanzen **in Pixeln** ergeben nur `320²+240²=160.000`. Dagegen allein `81.920²` in Q8 überschreitet sogar signed 32 Bit. Auch `50²·256²=163.840.000` passt nicht in 24 Bit. Erst kürzen, dann quadrieren. |
 
 ### Autopilot
@@ -60,7 +61,7 @@ Der Autopilot faltet bereits auf Q8-Ebene. Diese eigene Reihenfolge ist bei eine
 
 ### Empfehlung
 
-* **Umgesetzt:** 24-Bit-Differenzen im Kollisionskern und [lokale 24-Bit-Spielphysik](NATIVE24.md). Die ABI und die 32-Bit-Positionen bleiben erhalten. Die ADL-Implementierung setzt `x` an Offset 0 und `y` an Offset 4 voraus; [statische Assertions](../include/hit.h) prüfen dies.
+* **Umgesetzt:** 24-Bit-Differenzen im Kollisionskern, [lokale 24-Bit-Spielphysik](NATIVE24.md) und [Q8-Pixelumrechnung](RENDERER.md#arithmetik-und-maschinencode). Die ABI und die 32-Bit-Positionen bleiben erhalten. Die ADL-Implementierung setzt `x` an Offset 0 und `y` an Offset 4 voraus; [statische Assertions](../include/hit.h) prüfen dies. Die Pixelumrechnung liest drei Bytes ab dem zweiten Positionsbyte und setzt ebenfalls das aktuelle Vier-Byte-Format voraus.
 * **Später:** 24-Bit-Positionen und Prognosezwischenwerte sind bei diesen Invarianten rechnerisch möglich. Signed-Typen und Konstanten durchgängig prüfen: `256L`, `640L`, `int32_t`-Casts und unsigned-Horizonte können Ausdrücke verbreitern oder Vorzeichen ändern. Für `abs(v)·horizon` ist der unsigned-Fall nur wegen des nichtnegativen Operanden unkritisch. Host-`int` simuliert keine 24-Bit-Überläufe.
 * Ein reiner Layoutwechsel spart auf dem Ziel 2 Bytes pro `Body`: bei `28+4+16+2+1+6+5=62` Einträgen maximal **124 Bytes** in den statischen Körpern bei gleicher Packung. Der Nutzen müsste aus schnellerer Arithmetik kommen. Separate Auswertung gegen identische Tick-Traces und neue ASM-Offsets erforderlich.
 * Timer, Score und andere unabhängige 32-Bit-Zähler bleiben außerhalb dieser Aussage. Neue Kräfte, höhere Geschwindigkeiten, andere Spielfeldgröße oder längere Prognosen erfordern eine erneute Bereichsprüfung.

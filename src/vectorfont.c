@@ -21,5 +21,12 @@ static unsigned id(unsigned s,unsigned g){return FONT_BASE+s*(sizeof alphabet-1)
 void vectorfont_init(void){for(unsigned s=0;s<4;s++)for(unsigned g=0;g<sizeof alphabet-1;g++){if(!*paths[g])continue;uint8_t data[192],*p=data;int x=0,y=0,pen=0;const char *q=paths[g];while(*q){if(*q==' '){q++;continue;}if(*q=='/'){pen=0;q++;continue;}int nx=(q[0]-'0')*(int)sizes[s]/6,ny=(q[1]-'0')*(int)sizes[s]/6;q+=2;p=plot(p,pen?1:0,nx-x,ny-y);x=nx;y=ny;pen=1;}vdp_adv_clear_buffer(id(s,g));vdp_adv_write_block_data(id(s,g),p-data,(char*)data);}}
 void vectorfont_shutdown(void){for(unsigned s=0;s<4;s++)for(unsigned g=0;g<sizeof alphabet-1;g++)if(*paths[g])vdp_adv_clear_buffer(id(s,g));}
 unsigned vectorfont_width(unsigned size,const char *text){size=sizes[slot(size)];unsigned n=strlen(text);return n?(n-1)*advance(size)+size*4/6:0;}
-uint8_t *vectorfont_append(uint8_t *p,int x,int y,unsigned size,unsigned color,const char *text){unsigned s=slot(size);size=sizes[s];*p++=18;*p++=0;*p++=color;while(*text){unsigned g=glyph(*text++);if(*paths[g]){unsigned b=id(s,g);p=plot(p,4,x,y);*p++=23;*p++=0;*p++=0xa0;*p++=b&255;*p++=b>>8;*p++=1;}x+=advance(size);}return p;}
+uint8_t *vectorfont_append(uint8_t *p,int x,int y,unsigned size,unsigned color,const char *text){
+ unsigned s=slot(size);
+ /* Let the compiler fold the normal HUD advance without changing fallback sizes. */
+ int step=(int)(size==12?advance(12):advance(sizes[s]));
+ *p++=18;*p++=0;*p++=color;
+ while(*text){unsigned g=glyph(*text++);if(*paths[g]){unsigned b=id(s,g);p=plot(p,4,x,y);*p++=23;*p++=0;*p++=0xa0;*p++=b&255;*p++=b>>8;*p++=1;}x+=step;}
+ return p;
+}
 void vectorfont_draw(int x,int y,unsigned size,unsigned color,const char *text){uint8_t data[15];size=sizes[slot(size)];while(*text){char c[2]={*text++,0};uint8_t *p=vectorfont_append(data,x,y,size,color,c);mos_puts((const char*)data,p-data,0);x+=advance(size);}}

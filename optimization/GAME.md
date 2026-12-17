@@ -126,4 +126,4 @@ optimization/build/textformat-test
 python3 -B optimization/audit.py optimization/build/ref/agonoids.map bin/agonoids.map bin/ago-combo.map
 ```
 
-`make comparison` schreibt nach `optimization/game/`, Maps und getrennte Objektverzeichnisse nach `optimization/build/`. `make HIT=ref` und `make HIT=combo` sind auch einzeln verfügbar; diese Varianten tragen im Header ihren eigenen Dateinamen. `tests/setflag/build.sh` baut das eigenständige Testprogramm; [Ausführung auf dem Ziel](../tests/setflag/README.md). Für den A/B-Vergleich die oben verlinkten Dateien aus `game/` verwenden.
+`make comparison` schreibt seit Stage 3 nach `optimization/build/game/`, Maps und getrennte Objektverzeichnisse nach `optimization/build/`. `make HIT=ref` und `make HIT=combo` sind auch einzeln verfügbar; diese Varianten tragen im Header ihren eigenen Dateinamen. `tests/setflag/build.sh` baut das eigenständige Testprogramm; [Ausführung auf dem Ziel](../tests/setflag/README.md). Für den archivierten A/B-Vergleich die oben verlinkten Dateien aus `game/` verwenden.

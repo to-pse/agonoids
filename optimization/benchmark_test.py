@@ -75,7 +75,8 @@ def check(variant, args, ticks, delays=(2,), abort=False, observe=None, image=No
     assert page.startswith(b'\x04\x0c\x11\x02')
     text = page[4:-3].decode('ascii')
     assert len(text.splitlines()) < 30 and max(map(len,text.splitlines())) < 80
-    label = {'base':'ADL BASE','adl':'ADL NATIVE24'}.get(variant,variant.upper())
+    label = {'base':'ADL BASE','n24':'ADL NATIVE24',
+             'rbase':'ADL N24 BASE','adl':'ADL N24 RENDER'}.get(variant,variant.upper())
     assert f'{label}   -Oz' in text and 'DONE' in text
     assert f'SIM TICKS {ticks}    FRAMES {len(samples)}    MOS TICKS {elapsed}\r' in text
     assert calls == 1+2*len(samples)

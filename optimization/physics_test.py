@@ -11,7 +11,7 @@ from cpu import cpu, elapsed, ram, word
 from game_trace import load_game, script_args
 
 W, H = 640*256, 480*256
-IMAGES = {'base':Path('physics/ago-base.bin'), 'adl':Path('physics/ago-n24.bin')}
+IMAGES = {'base':Path('physics/ago-base.bin'), 'n24':Path('physics/ago-n24.bin')}
 
 
 def snapshot(sections):
@@ -65,8 +65,7 @@ def edges(variant):
 
 
 def profile(variant,seed,wave,expected):
-    name = 'base' if variant == 'base' else 'n24'
-    load,run = Path(f'physics/{name}w{wave}.txt').read_text().splitlines()
+    load,run = Path(f'physics/{variant}w{wave}.txt').read_text().splitlines()
     assert load == f'LOAD /{IMAGES[variant].name}'
     args = script_args(seed,wave,'b')
     assert run.split() == ['RUN','.',*args[1:]]
@@ -89,10 +88,10 @@ def profile(variant,seed,wave,expected):
 
 
 if __name__ == '__main__':
-    assert edges('base') == edges('adl')
+    assert edges('base') == edges('n24')
     for seed,wave,expected in [(123,1,'10A1CA66'),(4242,10,'1B78125C')]:
         before = profile('base',seed,wave,expected)
-        after = profile('adl',seed,wave,expected)
+        after = profile('n24',seed,wave,expected)
         for i,(a,b) in enumerate(zip(before[0],after[0]),1):
             assert a == b and before[1][i] == after[1][i], (wave,i)
         assert after[2] < before[2] and after[3] < before[3]

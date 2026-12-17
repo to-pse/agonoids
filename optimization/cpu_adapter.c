@@ -32,9 +32,18 @@ static unsigned frames;
  * the code or charge simulated cycles for the measurement itself. */
 uint32_t profile_pc, profile_cycles, profile_count, run_cycles;
 static uint32_t profile_return, profile_start, clock_start;
+/* Host-only fetch probes. The observer can arm the actual return PC at
+ * function entry to measure nested calls without changing target memory. */
+uint8_t watch[sizeof ram];
+uint32_t probe_min_sp;
+void (*game_probe)(uint32_t pc, uint32_t sp, uint32_t cycles);
 
 static void simulate_io(uint32_t address) {
     if (game_frame) {
+        if (game_probe) {
+            if (cpu.registers.SPL < probe_min_sp) probe_min_sp = cpu.registers.SPL;
+            if (watch[address]) game_probe(address, cpu.registers.SPL, cpu.cycles);
+        }
         if (profile_pc) {
             if (address == profile_pc) {
                 unsigned sp = cpu.registers.SPL;

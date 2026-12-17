@@ -99,7 +99,7 @@ Im gesamten `main.o` sinkt die Zahl der breiten Stellen von 75 auf 47. Davon ver
 
 ### Vergleichbarer Benchmark-Hash
 
-Stage 1 verarbeitete Körper und Schiff als gepackte ADL-Speicherbereiche. [Stage 2](../src/main.c#L284-L316) serialisiert nach Messende dieselben **913 Bytes** feldweise direkt in FNV-1a, niederwertigstes Byte zuerst, unabhängig von Padding und Feldanordnung. Negative Werte gehen modulo 2ⁿ für die jeweilige Bitbreite ein. Positionen 4 Bytes, Geschwindigkeiten 2, Leben/Typ/Variante je 1; danach beim Schiff Winkel, Cooldown, Schub und Schild je 1. Alle Plätze einschließlich inaktiver Körper bleiben enthalten. Tickzähler, Leben, Welle, Masse, Timer und Pilot-Zahlen je 3 Bytes, PRNG 2, Punkte und Bonus je 4, Bool-/Statuswerte je 1. Reihenfolge und Multiplikator wie in Stage 1. Die unabhängige Python-Prüfung liest weiterhin das alte Speicherformat. Die beiden Hardware-Hashes und der Neustartfall `EE70E643` bleiben erhalten.
+Stage 1 verarbeitete Körper und Schiff als gepackte ADL-Speicherbereiche. [Stage 2](../src/main.c#L336-L367) serialisiert nach Messende dieselben **913 Bytes** feldweise direkt in FNV-1a, niederwertigstes Byte zuerst, unabhängig von Padding und Feldanordnung. Negative Werte gehen modulo 2ⁿ für die jeweilige Bitbreite ein. Positionen 4 Bytes, Geschwindigkeiten 2, Leben/Typ/Variante je 1; danach beim Schiff Winkel, Cooldown, Schub und Schild je 1. Alle Plätze einschließlich inaktiver Körper bleiben enthalten. Tickzähler, Leben, Welle, Masse, Timer und Pilot-Zahlen je 3 Bytes, PRNG 2, Punkte und Bonus je 4, Bool-/Statuswerte je 1. Reihenfolge und Multiplikator wie in Stage 1. Die unabhängige Python-Prüfung liest weiterhin das alte Speicherformat. Die beiden Hardware-Hashes und der Neustartfall `EE70E643` bleiben erhalten.
 
 ### Größe und RAM
 
@@ -116,21 +116,21 @@ Die drei Physikfunktionen sparen zusammen 310 Bytes. Die explizite Serialisierun
 
 ## Reproduktion und Regressionen
 
-Ab Projektstamm, mit dem Stage-1-Commit in der lokalen Historie, AgonDev 0.23 und der [Runtime-Quelle](GAME.md#5-reproduktion-ab-projektstamm):
+Ab Projektstamm, mit Stage 1 (`fd6c816`) und Stage 2 (`66e08e1`) in der lokalen Historie, AgonDev 0.23 und der [Runtime-Quelle](GAME.md#5-reproduktion-ab-projektstamm). Seit Stage 3 prüft `physics` beide Neubauten gegen die archivierten Dateien.
 
 ```sh
 make -C optimization physics
 make -C optimization -j4 all test
 make -C optimization -j4 cpu trace benchmark-test physics-test CEMU=/absoluter/pfad/zu/CEmu/core
 ez80-none-elf-objdump -dr optimization/build/base-obj/main.o
-ez80-none-elf-objdump -dr optimization/build/adl-obj/main.o
+ez80-none-elf-objdump -dr optimization/build/n24-obj/main.o
 ```
 
-* BASE: SHA-256 des neu gebauten Originals vor dem Umbenennen der Kopfzeile identisch mit der 42.722-Byte-Hardwaredatei. NATIVE24: sauberer Neubau bytegleich mit dem Standardspiel. Die Aufrufe von `make comparison` unter [game/](game/) vergleichen die Kollisionsvarianten mit aktueller Physik.
+* BASE: SHA-256 des neu gebauten Originals vor dem Umbenennen der Kopfzeile identisch mit der 42.722-Byte-Hardwaredatei. NATIVE24: sauberer Neubau bytegleich mit dem Standardspiel von Stage 2. `make comparison` vergleicht die Kollisionsvarianten mit aktueller Physik und schreibt seit Stage 3 nach `optimization/build/game/`.
 * Grenztests je Build: 5.625 Bewegungen gegen Python-Modulo, einschließlich `INT16_MIN/MAX`, beider Nähte und Ecken. `move` im Mittel 498,33 → 246,23 Modellzyklen (−50,59 % in diesem Testgitter). Alle 2.049 Dämpfungseingaben von −1.024 bis +1.024 und 30 erzwungene UFO-Situationen mit Austritt, Höhenbegrenzung und Zielsuche geprüft.
 * [Reguläre Regressionen](STATUS.md#4-ausgeführte-regressionen): vier Hoststufen und ASan/UBSan mit je 30.361.448 Kollisionsfällen, vier eZ80-Laborläufe mit je 25.058 Paaren, Q8-Proben, 63 Prüfsummen und Messablauf. AgonDev-/CEdev-Codegen und CPU-CSV stimmen mit den archivierten Ergebnissen überein. Hosttests für Autopilot, Textformat und Optionen bestanden.
 * Interaktive Traces über jeweils 1.200 Ticks in beiden Szenarien bei REF, COMBO und ADL gleich. [Benchmarktests](benchmark_test.py) prüfen zusätzlich unterschiedliche Framefolgen, ESC, Neustart, Timerüberlauf, Ergebnispaket, FPS, Histogramm und Highscore-Sperre.
 * Fab Agon CLI 1.2.6: `setflag` Revision 003 mit 256 + 243 Fällen, HIT LAB auf Console8 und Quark MOS, alle vier neuen `EXEC`-Skripte mit angehängtem `--version` auf Console8 MOS 2.3.3 und Platform MOS 3.0.2. Der CLI-VDP ersetzt keine grafische Hardwaremessung.
 * [`audit.py`](audit.py): dieselben 106 Runtime-Archivmitglieder in Ausgangsbuild, BASE, NATIVE24 und den C-Varianten. Lokaler MIT-`setflag`, keine ausgeschlossenen Objekte, kein `nanoprintf`. Keine neue Runtime-Abhängigkeit.
 
-**Offene Möglichkeiten:** Die 14 breiten Divisionen im Renderer und die Prognoserechnungen des Autopiloten wären getrennt zu profilieren. Ein kleineres Körperlayout würde neue ABI- und ASM-Prüfungen erfordern. Zuerst den Effekt der jetzigen Änderung mit realen Frameabständen prüfen.
+**Folgestand:** [Stage 3](RENDERER.md) beseitigt die 14 breiten Divisionsstellen im Renderer. Die dortigen BASE-Werte sind eigene Wiederholungen mit der Physik von Stage 2. Prognoserechnung und Körperlayout bleiben getrennte offene Fragen.

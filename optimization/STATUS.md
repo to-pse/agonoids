@@ -1,10 +1,27 @@
-# AGONOIDS 0.2.1 – Kollisionen und native Spielphysik
+# AGONOIDS 0.2.1 – Kollisionen, native Spielphysik und Renderer
 
-**Stage 2 abgeschlossen:** [Console8-Messwerte und Histogramme](NATIVE24.md#console8-ergebnisse) mit korrekten Hashes, +0,27 % bzw. +0,69 % Übergaberate in je einem Paar. Der Standardbuild kombiniert ADL-Kollisionen mit lokaler 24-Bit-Arithmetik. Die beiden Spiele und die vier MOS-Skripte liegen in [physics/](physics/).
+**Stand 17.12.2026 · `optimization/0.2.1` · Stages 1–3 abgeschlossen.** Produktionsstand: ADL-Kollision, NATIVE24-Physik und RENDER, weiterhin `-Oz`. Die Programmversion bleibt `0.2.0`.
 
-**Stand: 16.12.2026 · Branch `optimization/0.2.1`.** Die Console8-Selbsttests und die beiden Messläufe sind abgeschlossen. Im Feldprofil war die ADL-Aufrufschleife bei `-Oz` **11,42×** schneller als die Referenz (CPU-Modell: **11,36×**), bei `-O2` **11,34×** (Modell: **11,25×**). [Alle 126 Messfelder und Vergleich mit dem Modell](HARDWARE.md).
+### Console8: vollständiges Spiel
 
-**Stage 1 abgeschlossen:** [Vier Console8-Läufe über jeweils 3.600 Spielticks](BENCHMARK.md#console8-baseline--stage-1) mit korrekten Hashes und vollständigen Histogrammen. Die Übergaberate von ADL lag bei Startwelle 1 um 11,13 % und bei Startwelle 10 um 11,49 % über REF. ADL bleibt Standard. [Frühere Live-Diagnose](GAME.md#fotos-der-live-diagnose).
+Mode 129, 3.600 Simulationsticks, drei Leben, FULL/FAST, Sound aus, UFO/Dämpfung/Hyperspace an. W1: Seed 123, W10: Seed 4242. Pro Konfiguration ein Lauf mit 59 vollständigen Fenstern und keinem Game Over. Die Berichte enthalten Zähler, Histogramme und MOS-Befehle.
+
+| Stand | AVG-Anzeige W1 / W10 | Übergaben/s aus Zählern W1 / W10 | Innerhalb des jeweiligen Paars |
+|---|---:|---:|---:|
+| [REF, Stage-1-Vergleich](BENCHMARK.md#console8-baseline--stage-1) | 40,8 / 32,4 | 40,8395 / 32,4820 | Ausgangslauf |
+| [1 · ADL](BENCHMARK.md#console8-baseline--stage-1) | 45,3 / 36,2 | 45,3829 / 36,2132 | +11,13 % / +11,49 % |
+| [2 · NATIVE24](NATIVE24.md#console8-ergebnisse) | 45,3 / 36,4 | 45,3996 / 36,4797 | +0,27 % / +0,69 % |
+| [3 · RENDER](RENDERER.md#console8-ergebnisse) | 46,2 / 37,2 | 46,2614 / 37,2460 | +1,67 % / +2,76 % |
+
+Die Anzeige schneidet auf Zehntel ab. Änderungen aus `120 × Frames / MOS-Ticks` mit ungekürzten Zählern und **nur der jeweiligen Paarbasis**: Stage 2 BASE 45,2789 / 36,2299; Stage 3 BASE 45,4994 / 36,2465. Das sind neue Läufe des jeweiligen Vorgängers, keine Korrekturen der vorherigen Zeile. Die Einzelpaare erlauben keine statistische Absicherung. [Zeitbasis](BENCHMARK.md#zeitbasis-und-fps): Übergaben sind keine physischen Bildwechsel.
+
+### CPU-Modell, Ressourcen und Gleichheit
+
+* **CPU:** [HIT LAB](HARDWARE.md), Feldprofil `-Oz`: ADL-Aufrufschleife 11,36× gegenüber REF im Modell (separater Console8-Mikrobenchmark 11,42×; `-O2` 11,25× bzw. 11,34×). Stage 2 spart in `play_tick` 3,75 % / 3,43 %, in der Messschleife 2,28 % / 2,16 %. Stage 3 beseitigt 14 `__ldivs`-Stellen in `render`, spart dort 56,25 % / 56,65 % und in der Schleife 22,66 % / 21,50 % bei unverändertem `play_tick`. Im Modell ein Frame pro Tick ohne reale VDP-Wartezeit.
+* **Dateigröße:** Benchmark-Binaries REF 42.916 → ADL 42.722 → NATIVE24 43.146 → RENDER 43.484 Bytes. Die jeweilige BASE-Beschriftung ist separat dokumentiert. Die [älteren Live-Diagnosebuilds](GAME.md) sind eine andere Serie.
+* **RAM:** Stage 3 wie Stage 2 `.data` 286 + `.bss` 5.750 = 6.036 veränderliche Bytes. `Body` 15 Bytes, `Ship` 19.
+* **Stack:** BASE → RENDER: lokale Frames `render` 107 → 107, Schrift 19 → 18, `play_tick` 39 → 39 Bytes. Absenkung ab `render`-Eintritt in beiden Szenarien maximal 194 Bytes beobachtet; keine Aussage über den globalen Spitzenbedarf.
+* **Gleichheit:** alle zwölf Hardwareseiten W1 `10A1CA66`, W10 `1B78125C`. Im CPU-Modell je Stufenvergleich 2 und 3 jeweils 7.200 bytegleiche Zustände und VDP-Spielpakete. Zusätzlich REF/ADL/COMBO je 1.200 interaktive Vergleichsticks pro Szenario. Die Hardware-Hashes bestätigen die Endzustände, der Bytevergleich stammt aus den Modellläufen.
 
 | Einstieg | Inhalt |
 |---|---|
@@ -20,7 +37,7 @@
 
 ## 1. Ausgangszustand
 
-Grundlage ist Version 0.2.0 (`3e9e8e968854905f44d5b5a6ca50c8e12a6d45d3`). Versionskennung beider Vergleichsprogramme: weiterhin `0.2.0`. Die folgenden Abschnitte dokumentieren das eigenständige HIT LAB; die Spielintegration ist in [GAME.md](GAME.md) beschrieben.
+Ausgangspunkt: `3e9e8e968854905f44d5b5a6ca50c8e12a6d45d3` vom 14.12.2026 (0.2.0). Davon wurde `optimization/0.2.1` angelegt. Die REF-Messung nutzt die ursprüngliche C-Kollision **mit** der später ergänzten Benchmark-Infrastruktur. Die folgenden Abschnitte dokumentieren das eigenständige HIT LAB; die Spielintegration ist in [GAME.md](GAME.md) beschrieben.
 
 ## 2. Bereitgestellte MOS-Programme
 

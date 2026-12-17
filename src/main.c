@@ -103,7 +103,7 @@ static int hit(const Body *a,const Body *b,int r){int x=(int)((a->x-b->x)/Q),y=(
 #define HIT_NAME "COMBO"
 #define hit hit_combined
 #else
-#define HIT_NAME "ADL NATIVE24"
+#define HIT_NAME "ADL N24 RENDER"
 #define hit hit_adl
 #endif
 static void spawn(int k,int32_t x,int32_t y){for(int i=0;i<NR;i++)if(!rocks[i].life){Body *b=&rocks[i];*b=(Body){x,y,randrange(401)-200,randrange(401)-200,1,k};b->variant=randrange(3);if(!b->vx&&!b->vy)b->vx=100;return;}}
@@ -180,11 +180,61 @@ static void diag_report(unsigned fps10){
  {TextFormat tf; text_begin(&tf,diag_text,sizeof diag_text);text_add(&tf,"FPS ");text_uint(&tf,(unsigned long)(fps10/10),0,' ');text_add(&tf,".");text_uint(&tf,(unsigned long)(fps10%10),0,' ');text_add(&tf," MIN ");text_uint(&tf,(unsigned long)(diag_min/10),0,' ');text_add(&tf,".");text_uint(&tf,(unsigned long)(diag_min%10),0,' ');text_add(&tf," A");text_uint(&tf,(unsigned long)(a),0,' ');text_add(&tf," S");text_uint(&tf,(unsigned long)(b),0,' ');text_add(&tf," P");text_uint(&tf,(unsigned long)(c),0,' ');text_add(&tf," U");text_uint(&tf,(unsigned long)((unsigned)!!ufo.life),0,' ');text_add(&tf," E");text_uint(&tf,(unsigned long)(d),0,' ');text_add(&tf," TXMAX ");text_uint(&tf,(unsigned long)(diag_peak_bytes),0,' ');text_add(&tf,auto_name(options.auto_mode));text_add(&tf,options.auto_timing==AUTO_SLOW?"/SLOW":options.auto_timing==AUTO_RELAXED?"/RELAXED":"/FAST");}
  diag_peak_bytes=0;
 }
-static unsigned render(void){uint8_t *p=cmd;*p++=16;p=colour(p,1);for(int i=0;i<NR;i++)if(rocks[i].life){p=object(p,BASE+rocks[i].kind*3+rocks[i].variant,rocks[i].x/Q,rocks[i].y/Q);}for(int i=0;i<1;i++){Ship *s=&ships[i];p=colour(p,2+i);if(!over&&!hyper_ticks&&(!s->shield||(s->shield&8))){p=object(p,SHIP+s->angle,s->b.x/Q,s->b.y/Q);if(s->thrust)p=object(p,SHIP+64+s->angle,s->b.x/Q,s->b.y/Q);}for(int k=0;k<NS;k++)if(shots[k].life&&shots[k].kind==i){p=plot(p,4,shots[k].x/Q,shots[k].y/Q);p=plot(p,1,2,1);}}p=colour(p,1);for(int i=0;i<NP;i++)if(parts[i].life){p=plot(p,4,parts[i].x/Q,parts[i].y/Q);p=plot(p,1,1,1);}p=colour(p,3);if(ufo.life)p=object(p,UFO+ufo.kind,ufo.x/Q,ufo.y/Q);for(int i=0;i<NU;i++)if(enemy[i].life){p=plot(p,4,enemy[i].x/Q,enemy[i].y/Q);p=plot(p,1,2,1);}/* Vector HUD: compact, fixed positions, no bitmap text. */
+/* Q8 -> pixels, including negative fractions. On little-endian ADL the
+ * upper three bytes are floor(q/256); memcpy avoids aliasing/alignment
+ * assumptions. Correct toward zero without negating INT32_MIN. */
+static inline int render_pixel(const int32_t *q){
+#ifdef AGONDEV
+ _Static_assert(Q==256 && sizeof(int32_t)==4 && sizeof(int)==3 &&
+                INT_MIN==(-8388607-1) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__,
+                "Q8 conversion requires little-endian two's complement ADL");
+ const unsigned char *p=(const unsigned char *)q;
+ int pixel;
+ __builtin_memcpy(&pixel,p+1,sizeof pixel);
+ if(pixel<0 && p[0])++pixel;
+ return pixel;
+#else
+ return *q/Q;
+#endif
+}
+static unsigned render(void){
+ uint8_t *p=cmd;*p++=16;p=colour(p,1);
+ for(int i=0;i<NR;i++)if(rocks[i].life){
+  /* Three variants per kind (0..2): row offset is at most six. */
+  p=object(p,BASE+(uint8_t)(rocks[i].kind*3)+rocks[i].variant,
+           render_pixel(&rocks[i].x),render_pixel(&rocks[i].y));
+ }
+ for(int i=0;i<1;i++){
+  Ship *s=&ships[i];p=colour(p,2+i);
+  if(!over&&!hyper_ticks&&(!s->shield||(s->shield&8))){
+   int x=render_pixel(&s->b.x),y=render_pixel(&s->b.y);
+   p=object(p,SHIP+s->angle,x,y);
+   if(s->thrust)p=object(p,SHIP+64+s->angle,x,y);
+  }
+  for(int k=0;k<NS;k++)if(shots[k].life&&shots[k].kind==i){
+   p=plot(p,4,render_pixel(&shots[k].x),render_pixel(&shots[k].y));p=plot(p,1,2,1);
+  }
+ }
+ p=colour(p,1);
+ for(int i=0;i<NP;i++)if(parts[i].life){
+  p=plot(p,4,render_pixel(&parts[i].x),render_pixel(&parts[i].y));p=plot(p,1,1,1);
+ }
+ p=colour(p,3);
+ if(ufo.life)p=object(p,UFO+ufo.kind,render_pixel(&ufo.x),render_pixel(&ufo.y));
+ for(int i=0;i<NU;i++)if(enemy[i].life){
+  p=plot(p,4,render_pixel(&enemy[i].x),render_pixel(&enemy[i].y));p=plot(p,1,2,1);
+ }
+ /* Vector HUD: compact, fixed positions, no bitmap text. */
  char hud[80]; {TextFormat tf; text_begin(&tf,hud,sizeof hud);text_uint(&tf,(unsigned long)(score),6,'0');}p=vectorfont_append(p,12,8,12,2,hud);
  /* lives includes the active ship; display only reserves. */
  unsigned reserves=lives?lives-1:0;unsigned icons=reserves>99?99:reserves;
- p=colour(p,2);for(unsigned i=0;i<icons;i++)p=object(p,HUD_SHIP,18+(i%30)*14,30+(i/30)*16);
+ p=colour(p,2);
+ int x=18,y=30;
+ for(unsigned i=0;i<icons;i++){
+  p=object(p,HUD_SHIP,x,y);
+  x+=14;
+  if(x==18+30*14){x=18;y+=16;}
+ }
  if(reserves>99){{TextFormat tf; text_begin(&tf,hud,sizeof hud);text_add(&tf,"EXTRA ");text_uint(&tf,(unsigned long)(reserves-99),0,' ');}p=vectorfont_append(p,450,30,12,2,hud);}
  {TextFormat tf; text_begin(&tf,hud,sizeof hud);text_add(&tf,"WAVE ");text_uint(&tf,(unsigned long)(level),0,' ');}p=vectorfont_append(p,420,8,12,2,hud);
 

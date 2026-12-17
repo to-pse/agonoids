@@ -1,0 +1,2 @@
+LOAD /rbase.bin
+RUN . --benchmark=3600 --seed=4242 --start-wave=10 --lives=3 --auto=full --auto-timing=fast --no-sound

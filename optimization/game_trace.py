@@ -19,10 +19,10 @@ def load_game(variant, image=None):
     if image is not None:
         assert data == image.read_bytes()
     elif variant != 'combo':
-        assert data == Path(f'game/ago-{variant}.bin').read_bytes()
+        assert data == Path(f'build/game/ago-{variant}.bin').read_bytes()
     table = (base/'agonoids.map').read_text()
     addr = {s:int(n,16) for n,s in re.findall(r'^\s*(0x\w+)\s+_(\w+)$',table,re.M)}
-    assert ('hit_adl' in addr) == (variant in ('adl','base'))
+    assert ('hit_adl' in addr) == (variant in ('adl','base','n24','rbase'))
     sections = {s:(int(n,16),int(size,16)) for s,n,size in re.findall(
         r'^ \.(data|bss)\s+(0x\w+)\s+(0x\w+)\s+\S+/main\.o$',table,re.M)}
     obj = subprocess.check_output(['ez80-none-elf-nm',f'build/{variant}-obj/main.o'],text=True)

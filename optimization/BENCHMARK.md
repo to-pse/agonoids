@@ -2,11 +2,13 @@
 
 [Status](STATUS.md) · [Dateien für die SD-Karte](game/) · [SHA-256](game/SHA256SUMS) · [Bisherige Diagnosefotos](GAME.md#fotos-der-live-diagnose)
 
-**Für den Physikvergleich BASE/NATIVE24** die [Stage-2-Anleitung](NATIVE24.md) und die sechs Dateien in [physics/](physics/) verwenden. Die Skripte unten vergleichen die Kollisionskerne. Die historischen Messwerte beziehen sich auf Commit `fd6c816`.
+**Stage 3 abgeschlossen:** [BASE/RENDER mit Console8-Zählern und Histogrammen](RENDERER.md#console8-ergebnisse) · [SD-Dateien](renderer/).
+
+**Für den Physikvergleich BASE/NATIVE24** die [Stage-2-Anleitung](NATIVE24.md) und die sechs Dateien in [physics/](physics/) verwenden. Die Skripte unten vergleichen die Kollisionskerne. Die historischen Messwerte beziehen sich auf Commit `fd6c816`. Die Dateien unter `game/` im heutigen Baum enthalten bereits die Physik aus Stage 2.
 
 ## Direkt starten
 
-1. **Beide Binaries ersetzen**: [ago-ref.bin](game/ago-ref.bin) und [ago-adl.bin](game/ago-adl.bin) sowie die vier Skripte **mit `b` am Anfang** ins Stammverzeichnis der SD-Karte kopieren. Die früheren Skripte ohne `b` starten die Live-Diagnose.
+1. Für den **exakten Stage-1-Stand** im Projektstamm `git archive fd6c816fd758589a032fdfadadbbc8f6f7ed7cff optimization/game | tar -x -C "$ZIEL"` in ein leeres Verzeichnis extrahieren. Dort in `optimization/game/` mit `sha256sum -c SHA256SUMS` prüfen. `ago-ref.bin`, `ago-adl.bin` und die vier Skripte **mit `b` am Anfang** ins Stammverzeichnis der SD-Karte kopieren. Die früheren Skripte ohne `b` starten die Live-Diagnose.
 2. Aus BASIC mit `*BYE` nach MOS. Jeweils einen der folgenden Befehle ausführen. Die Skripte laden vor jedem Lauf die passende Datei. Alle vier verwenden `-Oz`, 3.600 Spielticks, drei Leben, FULL/FAST und keinen Sound.
 3. Nach etwa einer Minute oder länger erscheint `DONE`. Die ganze Seite einschließlich Kopfzeile und Histogramm fotografieren. Sie bleibt bis **Esc** stehen. Esc während des Laufs bricht ohne Ergebnis ab.
 
@@ -80,7 +82,7 @@ RUN . --seed=4242 --auto=fire --benchmark=3600 --start-wave=10 --auto-timing=slo
 
 ### Zeitbasis und FPS
 
-Die [vorhandene Kalibrierung](../HANDOVER.md#L48) ergab in Mode 129 auf der Console8 etwa 50 Sekunden für 6.000 MOS-Ticks, also **120 Ticks/s**. Beim damaligen Emulator waren es etwa 53,9 Sekunden. Keine neue Frequenzmessung. Zur Nachkalibrierung ein langes bekanntes MOS-Intervall gegen eine unabhängige Uhr messen: `f = MOS-Ticks / Sekunden`. Auf einem Gerät mit anderer Frequenz gilt `FPS = Frames · f / MOS-Ticks`. Die Console8-Anzeige enthält den Faktor 120 bereits.
+Die [vorhandene Kalibrierung](../HANDOVER.md#empirical-performance-results) ergab in Mode 129 auf der Console8 etwa 50 Sekunden für 6.000 MOS-Ticks, also **120 Ticks/s**. Beim damaligen Emulator waren es etwa 53,9 Sekunden. Keine neue Frequenzmessung. Zur Nachkalibrierung ein langes bekanntes MOS-Intervall gegen eine unabhängige Uhr messen: `f = MOS-Ticks / Sekunden`. Auf einem Gerät mit anderer Frequenz gilt `FPS = Frames · f / MOS-Ticks`. Die Console8-Anzeige enthält den Faktor 120 bereits.
 
 [`benchmark_frame()`](../src/benchmark.c) schließt ein Fenster nach dem ersten Frame mit mindestens 120 verstrichenen MOS-Ticks. Das nächste Fenster beginnt genau an dieser Grenze, ohne Überschneidung. Der Nenner ist die tatsächliche Dauer einschließlich einer möglichen Überschreitung.
 
@@ -109,7 +111,7 @@ make -C optimization -j4 all test
 make -C optimization cpu trace benchmark-test CEMU=/absoluter/pfad/zu/CEmu/core
 ```
 
-`make comparison` erzeugt die beiden Dateien und [SHA-256-Werte](game/SHA256SUMS) mit identischem internem Programmnamen. Die Skripte liegen in `optimization/game/`. `make` baut ADL, `make HIT=ref` bzw. `make HIT=combo` die C-Versionen. Die Ergebniszeile übernimmt die Optimierungsstufe aus den Compilerflags. Stage 1 mit `-Oz`: REF 42.916 Bytes, ADL 42.722 Bytes, COMBO 42.790 Bytes. Ein sauberer Neubau reproduzierte beide damaligen A/B-Dateien bytegenau. Aktuell mit nativer Physik: REF **43.331 Bytes**, ADL **43.146 Bytes**, COMBO **43.205 Bytes**.
+`make comparison` erzeugt beide Dateien mit identischem internem Programmnamen und ihre SHA-256-Werte seit Stage 3 unter `optimization/build/game/`. Die Skripte und [archivierten Prüfsummen](game/SHA256SUMS) liegen in `optimization/game/`. `make` baut ADL, `make HIT=ref` bzw. `make HIT=combo` die C-Versionen. Die Ergebniszeile übernimmt die Optimierungsstufe aus den Compilerflags. Stage 1 mit `-Oz`: REF 42.916 Bytes, ADL 42.722 Bytes, COMBO 42.790 Bytes. Ein sauberer Neubau reproduzierte beide damaligen A/B-Dateien bytegenau. Stage 2 mit nativer Physik: REF **43.331 Bytes**, ADL **43.146 Bytes**, COMBO **43.205 Bytes**.
 
 ### Testergebnisse vom 16.12.2026
 

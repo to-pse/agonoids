@@ -7,4 +7,6 @@
 !/game/ago-adl.bin
 !/physics/ago-base.bin
 !/physics/ago-n24.bin
+!/renderer/rbase.bin
+!/renderer/render.bin
 __pycache__/
