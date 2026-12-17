@@ -1,6 +1,6 @@
 # Console8: HIT LAB 01 gegen das CPU-Modell
 
-[Status](STATUS.md) · [Messverfahren](CONSOLE8.md) · [Nächster Test: vollständiges Spiel](BENCHMARK.md)
+[Status](STATUS.md) · [Messverfahren](CONSOLE8.md) · [Messungen im vollständigen Spiel](BENCHMARK.md)
 
 **Auf der Console8 war die ADL-Variante im Feldprofil bei `-Oz` 11,42-mal so schnell wie die C-Referenz.** Das Modell erwartet für dieselbe Messschleife 11,36×. Selbst wenn alle Paare die Box passieren und an beiden Kanten gefaltet werden (`seams`), bleiben 8,79×. Das gilt für die Aufrufschleife des Benchmarks, nicht für die Bildrate des Spiels.
 

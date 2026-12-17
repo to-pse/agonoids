@@ -1,4 +1,19 @@
-# AGONOIDS – engineering handover (0.2.0, 2026-12-14)
+# AGONOIDS – engineering handover (2026-12-17)
+
+## Resume here
+
+Branch `optimization/0.2.1`, through Stage 3, validated locally and on Console8 for both fixed-tick scenarios. The version string is still **0.2.0**. No release or tag. Read the [results](optimization/STATUS.md) and [prioritized follow-up](optimization/NEXT.md) before changing the baseline.
+
+| Source snapshot | Commit | Console8 AVG display W1 / W10 |
+|---|---|---|
+| 0.2.0 before benchmark integration | `3e9e8e968854905f44d5b5a6ca50c8e12a6d45d3` | no fixed-tick benchmark |
+| 1 · original C collision / default ADL | `fd6c816fd758589a032fdfadadbbc8f6f7ed7cff` | REF 40.8 / 32.4; ADL 45.3 / 36.2 |
+| 2 · ADL + NATIVE24 | `66e08e11445eee0c013c2fd658cdaf029713ada7` | 45.3 / 36.4 |
+| 3 · ADL + NATIVE24 + RENDER | `6b7fb32480b5751f1a02e388a7b26fce526b5f4c` | 46.2 / 37.2 |
+
+These are submissions, truncated to tenths. Compare each change with **its own** BASE run. Stage 3: 45.499445 → 46.261449 and 36.246530 → 37.245974 submissions/s (+1.67% / +2.76%, one pair each). The CPU model saved 56.25% / 56.65% in `render` and 22.66% / 21.50% in the timed loop. It renders once per tick with synthetic I/O; real hardware can catch up multiple simulation ticks per frame. The difference does not establish a VDP bottleneck.
+
+**Suggested next assignment:** design a separate timing experiment against Stage 3. Attribute long intervals to scheduler, simulation, packet generation, `mos_puts`/UART backpressure or swap/VBLANK, including possible overlap. Calibrate instrumentation overhead and compare to an uninstrumented control before selecting an optimization. Keep standard firmware and the archived evidence. No repeat of the four completed Stage 3 runs is needed to close this milestone.
 
 ## Project scope
 Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0 is the initial public source baseline. Single-player gameplay supports keyboard and selectable Atari-compatible joystick input. Gameplay and UI use vector graphics, with optional raster diagnostics. The game requires standard VDP firmware. Planned modes include cooperative and competitive local multiplayer.
@@ -13,9 +28,10 @@ Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0
 
 ## Architecture
 - `src/main.c`: TITLE/SCORES/PLAY/GAMEOVER/INITIALS state machine; Q8 fixed-point positions, toroidal wrap and collision, 64 precomputed directions, capped catch-up (8 ticks). Physics uses MOS time / 2, nominally 60 updates/s on calibrated hardware. Extreme stalls can slow simulation through discarded ticks. Two ship slots are allocated; only the first is simulated and rendered.
-- 0.2.1 development: `src/hit_adl.asm` is the default collision kernel. `include/hit.h` checks the ADL layout and bounds and provides the combined C fallback. Keep Q8 truncation before toroidal folding. `make HIT=ref` selects the original C function, `make HIT=combo` the portable alternative. `make comparison` prepares both reference and ADL games, with runtime checks. See [measurements](optimization/HARDWARE.md) and [seeded A/B tests](optimization/GAME.md).
-- [Fixed-tick game benchmark](optimization/BENCHMARK.md): `--benchmark=3600`, scripts `bref1.txt`, `badl1.txt`, `bref10.txt`, `badl10.txt`. Uses the normal play step and renderer, restarts before the next simulation tick after death, and measures submissions before computing the final state hash. The benchmark skips all highscore access.
-- [Stage 2](optimization/NATIVE24.md): `make -C optimization physics` prepares the two ADL games in `optimization/physics/`. BASE is built from the hardware-verified `fd6c816` with a different result label. NATIVE24 uses native signed intermediates, the same Body ABI and an explicit Stage 1-compatible hash format.
+- `src/hit_adl.asm` is the default collision kernel. `include/hit.h` checks the ADL layout and bounds and provides the combined C fallback. Truncate the signed Q8 **difference** toward zero before toroidal folding; the autopilot uses a different order. `make HIT=ref` selects the original C function, `make HIT=combo` the portable alternative. Both use the current physics and renderer. `make comparison` prepares REF/ADL in `optimization/build/game/` with runtime checks.
+- [Stage 2](optimization/NATIVE24.md): bounded signed 24-bit intermediates, unchanged 15-byte `Body` (32-bit Q8 positions at offsets 0/4, 16-bit velocities), 19-byte `Ship`. See [range proofs](optimization/RANGES.md) before changing any limits. Benchmark hashing serializes the original 913-byte little-endian state explicitly after timing.
+- [Stage 3](optimization/RENDERER.md): Q8 conversion copies the upper three bytes on little-endian ADL and corrects negative fractions toward zero. It relies on the current four-byte fields. Ship and flame share an origin, reserve icons advance incrementally and size-12 glyph advance is constant. Geometry, packet order, clipping, simulation and buffering are preserved.
+- [Fixed-tick benchmark](optimization/BENCHMARK.md): normal play step and renderer, restart before the next simulation tick after game over, no highscore access. The hash excludes frame counts and rendering. For equality compare both state and command bytes at matching ticks.
 - Gameplay object limits: 28 rocks, 4 player shots, 16 particles, 6 enemy shots. Waves, UFOs, hyperspace, optional damping and extra lives every 10000 points.
 - `src/options.c`: help/version, diagnostics, damping, sound, UFO, hyperspace and highscore toggles. Seed/start-wave/lives overrides disable highscore saving.
 
@@ -61,7 +77,39 @@ These are synthetic loads, not game object limits. Emulator results not a substi
 `--diag` uses cached raster text (VDU 5, graphics cursor, VDU 4 restore) at the bottom of each back buffer. One snapshot per ~120 MOS ticks. Reports estimated submission FPS, minimum interval FPS, active rocks/shots/particles/UFO/enemy shots and peak gameplay command bytes (including swap, excluding diagnostic/audio traffic). Counts are snapshots, not averages. Diagnostics disabled: no extra timing/reporting. CPU/VDP split and line counts are outside the diagnostic scope; accurate profiling requires finer timing and buffer accounting.
 
 ## Validation
-Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions. Version 0.2.0 gameplay was reported working on Console8. The revision 003 helper passed its 499-case regression suite in the emulator and on Console8. Full checklist regression and benchmark reruns are not recorded. See `tests/README.md` for the manual checklist. Verify diagnostics on/off, raster placement, thrust press/release/repress, sustained thrust, hyperspace/death/exit, sound off, simultaneous sound effects, highscores and menu transitions.
+
+From the project root, use AgonDev 0.23 (`-Oz`), GCC with ASan/UBSan, Python 3, full local history, the pinned [CEmu core](optimization/STATUS.md#6-reproduktion) and AgonDev sources at `../agondev-license-review` or `AGONDEV_SOURCE`. Set `CEMU` to the absolute `core` directory. Run:
+
+```sh
+make
+make HIT=ref
+make HIT=combo
+python3 scripts/generate_geometry.py --check
+make -C optimization -j4 all test cpu trace benchmark-test physics-test renderer-test CEMU="$CEMU"
+cc -std=c11 -O2 tests/autopilot-test.c src/autopilot.c -o optimization/build/autopilot-test
+optimization/build/autopilot-test
+cc -std=c11 -O2 tests/textformat-test.c src/textformat.c -o optimization/build/textformat-test
+optimization/build/textformat-test
+./tests/setflag/build.sh
+python3 -B optimization/audit.py bin/agonoids.map bin/ago-ref.map bin/ago-combo.map optimization/build/rbase/agonoids.map
+cmp bin/agonoids.bin optimization/renderer/render.bin
+```
+
+Stage 3 passed these checks, including 7,200 byte-exact state and VDP packet comparisons against Stage 2, negative Q8/edge and HUD tests, and unchanged 106 runtime members. Standard file: 43,484 bytes, 6,036 mutable static bytes, 194 bytes observed below `render` entry (not a system-wide stack bound). Run the [setflag binary](tests/setflag/README.md) for the 499 target cases; revision 003 passed again in Fab CLI. These tests complement the [manual checklist](tests/README.md); the fixed-tick photos do not verify sound, input or persistence. Earlier Console8 gameplay smoke tests covered keyboard input and UFO collisions.
+
+**Reproduction:** `physics` rebuilds Stage 1 BASE and Stage 2; `renderer` rebuilds Stage 2 BASE and the current ADL game. These targets check against archived images and fail on binary drift. To reproduce Stage 3 after further changes use an isolated checkout of `6b7fb32` with its parent history. Keep experimental files under ignored `optimization/build/`. Do not replace versioned measurements or expected hashes to make a candidate pass.
+
+| MOS `EXEC /…` scripts (BASE → candidate) | W1, seed 123 | W10, seed 4242 |
+|---|---|---|
+| [Stage 1](optimization/BENCHMARK.md#direkt-starten), `optimization/game/` **from `fd6c816`** | `bref1.txt` → `badl1.txt` | `bref10.txt` → `badl10.txt` |
+| [Stage 2](optimization/physics/) | `basew1.txt` → `n24w1.txt` | `basew10.txt` → `n24w10.txt` |
+| [Stage 3](optimization/renderer/) | `rbase1.txt` → `render1.txt` | `rbase10.txt` → `render10.txt` |
+
+Use the matching binaries and `SHA256SUMS` from the same directory and revision. Today's `optimization/game/` has Stage 2 physics. All cases: 3,600 ticks, Mode 129, three lives, FULL/FAST, sound off, UFO/damping/hyperspace on. W1 `10A1CA66`, W10 `1B78125C`, zero game overs. See [Stage 3 counts](optimization/RENDERER.md#console8-ergebnisse) for window and histogram interpretation.
+
+## Compiler workarounds
+
+AgonDev 0.23 `-Oz` emitted an increment before the load in an early `*p++` benchmark hash loop. Stage 1 used indexed reads, Stage 2 onward explicit field serialization. Keep the independent hash check and tests with different frame schedules. Signed division by powers of two can call general runtime helpers; a plain negative right shift does not implement truncation toward zero. Preserve the checked C/ADL workarounds. Track these as separate correctness and optimization investigations for the future `ez80-compiler-tests` project; [reproducer](optimization/repro.c) and [issue draft](optimization/ISSUE.md) remain local.
 
 ## Design rationale
 - Q8 fixed-point simulation keeps per-tick arithmetic inexpensive on the eZ80. Precomputed direction vectors and resident VDP geometry avoid repeated trigonometry and geometry transmission during gameplay.
@@ -89,7 +137,8 @@ Console8 smoke-test evidence covers gameplay, keyboard input and UFO collisions.
 
 ## Roadmap
 - 0.3.0: cooperative two-player mode; 0.4.0: competitive two-player mode. Use standard firmware; revisit object budgets and separate inputs/sound.
-- Consider HUD caching, particle budgets and small rock geometry if measurements justify optimization.
+- [Future work](optimization/NEXT.md): profile real CPU/VDP interaction first. Then consider HUD formatting and glyph reuse, or planner arithmetic for automated play. Treat ABI or compiler-level changes as isolated experiments. Gains are unknown.
+- Track the PRNG signed-promotion risk and highscore short-write/backup recovery separately as correctness work. Do not mix them into performance comparisons.
 - Keep physics timing independent of rendering as far as practical. Central gravity/singularity is outside the planned scope.
 - Maintain benchmark sources in `benchmarks/` and distinguish measured from estimated rates.
 

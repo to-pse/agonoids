@@ -2,6 +2,8 @@
 
 **Stand 17.12.2026 · `optimization/0.2.1` · Stages 1–3 abgeschlossen.** Produktionsstand: ADL-Kollision, NATIVE24-Physik und RENDER, weiterhin `-Oz`. Die Programmversion bleibt `0.2.0`.
 
+**Validierter Quellstand:** `6b7fb32480b5751f1a02e388a7b26fce526b5f4c`. [Alle Commit-IDs, Startskripte und Abschlussprüfungen](../HANDOVER.md#resume-here) · [Offene Fragen und nächster Messauftrag](NEXT.md).
+
 ### Console8: vollständiges Spiel
 
 Mode 129, 3.600 Simulationsticks, drei Leben, FULL/FAST, Sound aus, UFO/Dämpfung/Hyperspace an. W1: Seed 123, W10: Seed 4242. Pro Konfiguration ein Lauf mit 59 vollständigen Fenstern und keinem Game Over. Die Berichte enthalten Zähler, Histogramme und MOS-Befehle.

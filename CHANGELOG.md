@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Use ADL collision checks, bounded native 24-bit physics arithmetic and faster Q8 rendering while preserving the game-state layout.
+- Add reproducible fixed-tick benchmarks, Console8 measurements and linked-game state and rendering regressions. See the [performance summary](optimization/STATUS.md).
+
 ## 0.2.0
 
 - Add experimental EVADE, FIRE and FULL autopilot modes, A cycling and --auto selection.

@@ -172,7 +172,7 @@ make -C optimization renderer
 make -C optimization -j4 all test cpu trace benchmark-test physics-test renderer-test CEMU=/absoluter/pfad/zu/CEmu/core
 ez80-none-elf-objdump -dr optimization/build/rbase-obj/main.o
 ez80-none-elf-objdump -dr optimization/build/adl-obj/main.o
-git diff --no-ext-diff --no-color --abbrev=7 66e08e11445eee0c013c2fd658cdaf029713ada7 -- src/main.c src/vectorfont.c | sha256sum
+git diff --no-ext-diff --no-color --abbrev=7 66e08e11445eee0c013c2fd658cdaf029713ada7 6b7fb32480b5751f1a02e388a7b26fce526b5f4c -- src/main.c src/vectorfont.c | sha256sum
 ```
 
 * **BASE:** [Makefile](Makefile) entpackt `Makefile include src` per `git archive` aus `66e08e11445eee0c013c2fd658cdaf029713ada7`. Vor dem Umbeschriften bytegleich mit [ago-n24.bin](physics/ago-n24.bin), SHA-256 `275969c2ba17e34ac25c0f0005d497d7b590f796d51d8ceac283bdf8c1630d71`. Nach dem Neubau prüft der Build, dass ausschließlich `ADL NATIVE24` durch `ADL N24 BASE` ersetzt wurde. `rbase.bin`: `a454d1f568a0c875e7abf4829c18e8d1175a96115552aff8df7b7a3489b69928`.

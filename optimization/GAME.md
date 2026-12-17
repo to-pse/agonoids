@@ -65,7 +65,7 @@ Die beiden Bilder mit 15 Asteroiden, einem Schuss und 12 Partikeln zeigen 13,0 F
 
 ## 2. Implementierung
 
-Basis `autopilot` bei `3e9e8e968854905f44d5b5a6ca50c8e12a6d45d3`, lokaler Branch `optimization/0.2.1`. AgonDev 0.23 mit dem bisherigen `-Oz`, ADL. Die nachfolgenden Größen und Modellwerte dokumentieren den **Integrationsstand vor dem Benchmark**. Die aktuell bereitgestellten [Spiel-Binaries](game/) enthalten zusätzlich `--benchmark`; [aktuelle Größen und Ergebnisse](BENCHMARK.md).
+Basis `autopilot` bei `3e9e8e968854905f44d5b5a6ca50c8e12a6d45d3`, lokaler Branch `optimization/0.2.1`. AgonDev 0.23 mit dem bisherigen `-Oz`, ADL. Die nachfolgenden Größen und Modellwerte dokumentieren den **Integrationsstand vor dem Benchmark**. Die [Spiel-Binaries](game/) enthalten bereits `--benchmark` und die Physik von Stage 2. [Stage-1-Dateien reproduzieren](BENCHMARK.md#direkt-starten) · [Alle Stufen](STATUS.md).
 
 | Variante | Auswahl | Spielgröße | Kern |
 |---|---|---:|---:|
