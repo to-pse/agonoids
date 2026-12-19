@@ -5,7 +5,7 @@
 #ifndef VECTORFONT_H
 #define VECTORFONT_H
 #include <stdint.h>
-/* Supported heights: 12, 20, 32, 48 pixels. Coordinates: bottom-left. */
+/* Supported heights: 12, 20, 32, 48 pixels. Coordinates: top-left, Y down. */
 void vectorfont_init(void);
 void vectorfont_shutdown(void);
 unsigned vectorfont_width(unsigned size, const char *text);

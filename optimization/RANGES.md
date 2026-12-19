@@ -1,67 +1,60 @@
-# Q8, Kollisionstreue und 24-Bit-Grenzen
+# Q8 collision equivalence and arithmetic bounds
 
-[Status](STATUS.md) · [Varianten](hit.c) · [ADL](../src/hit_adl.asm) · [Original](../src/main.c#L101) · [Native Physik](NATIVE24.md)
+[Reference and alternatives](hit.c) · [ADL](../src/hit_adl.asm) · [Assertions](../include/hit.h) · [Native physics](NATIVE24.md)
 
-## Vertrag und Begründung der Äquivalenz
+## Collision contract
 
-Zulässig sind die normalisierten Spielpositionen `0 ≤ x < 640·256`, `0 ≤ y < 480·256` und ganzzahlige Radien `0…50`. Der größte verwendete Radius ist `28 + 22` für großes UFO gegen großen Asteroiden. Auch der UFO-Rumpf wird nur getestet, solange seine Position gültig ist. Alle Varianten behalten das Layout von `Body` und die Signatur `int (const Body *, const Body *, int)` bei. Ein abweichendes Datenlayout oder ungefaltete Zukunftspositionen sind nicht Teil dieses Vertrags.
+Normalized Q8 positions satisfy `0 ≤ x < 640×256` and `0 ≤ y < 480×256`. Integer radius `r` is 0–50, at most 28 + 22 for large asteroid versus large UFO. The UFO hull is tested only while its position is valid. All variants use `int (const Body *, const Body *, int)` with the same layout. Do not pass unfolded predictions.
 
-Für eine Achse mit Bildschirmspanne `S` Pixel und gerichteter Q8-Differenz `d` berechnet die Referenz `q = trunc(d / 256)` und korrigiert erst anschließend mit `±S`, falls `q` außerhalb `[-S/2, S/2]` liegt. Danach zählen nur der Betrag und das Quadrat.
+For one axis with span `S` pixels and directed Q8 difference `d`, [the reference](../src/main.c#L101) calculates `q = trunc(d / 256)` before correcting by ±S outside `[-S/2, S/2]`. Only the magnitude and square matter after that.
 
-1. `t = floor(abs(d)/256)` ist exakt `abs(q)`, auch bei negativen Resten.
-2. `0 ≤ t < S`. Der endgültige Betrag ist `min(t, S-t)`. Bei exakt halber Spanne ist das Vorzeichen irrelevant.
-3. Daraus folgt `min(t,S-t) ≤ r` genau dann, wenn `t ≤ r` oder `S-t ≤ r`. Da `r ≤ 50 < S/2`, gibt es nie zwei gültige Alternativen. Der ADL-Code prüft die direkte Distanz zuerst und spart so einen zweiten Vergleich bei nahen Objekten.
-4. Bei X-Ablehnung kann keine Y-Koordinate das Ergebnis ändern. Beide Achsen sind vor der Multiplikation auf `0…50` begrenzt; daher ist `x²+y² ≤ 5.000`. Dreimal `MLT` mit zwei 8-Bit-Operanden ist ausreichend. Auch Gleichheit mit `r²` zählt als Treffer.
+1. `t = floor(abs(d)/256) = abs(q)` even for negative remainders.
+2. `0 ≤ t < S`. The folded magnitude is `min(t,S-t)`. At half span either sign gives the same square.
+3. The axis passes exactly when `t ≤ r` or `S-t ≤ r`. Since `r ≤ 50 < S/2`, these cannot both hold. ADL checks the direct distance first.
+4. If X fails, Y cannot rescue the pair. Both accepted components are 0–50, so `x²+y² ≤ 5,000`. Three `MLT` instructions with byte operands suffice. Equality with `r²` counts as a hit.
 
-Die `bias`-Variante behält das Vorzeichen bei: `trunc(d/256) = (d + (d < 0 ? 255 : 0)) >> 8` bei arithmetischem Rechtsshift. Der Cast in `native` erfolgt vor der Subtraktion; `/256` hat den nativen Typ, `/256L` würde die Differenz wieder verbreitern.
+`bias` uses `(d + (d < 0 ? 255 : 0)) >> 8` on a target with arithmetic right shift. `native` narrows operands before subtraction and uses `/256`, not `/256L`.
 
-| Q8-Differenz | Referenz in Pixeln vor Fold | Rohes `>>8` | Bemerkung |
+| Q8 difference | Truncate before folding | Raw arithmetic `>>8` | Interpretation |
 |---:|---:|---:|---|
-| −257 | −1 | −2 | Rest, Abrundung wäre falsch |
-| −256 | −1 | −1 | exakt |
-| −255 / −1 | 0 | −1 | negativer Subpixelabstand |
-| 0 / 255 | 0 | 0 | innerhalb desselben Pixels |
-| 256 / 257 | 1 | 1 | positive Werte |
-| 161.152 (= 629,5 px) | 629 | 629 | nach X-Fold −11, nicht −10 |
+| −257 | −1 | −2 | Negative remainder |
+| −256 | −1 | −1 | Exact multiple |
+| −255 / −1 | 0 | −1 | Negative subpixel distance |
+| 0 / 255 | 0 | 0 | Within a pixel |
+| 256 / 257 | 1 | 1 | Positive |
+| 161,152 (629.5 px) | 629 | 629 | Folded X is −11, not −10 |
 
-Der letzte Fall ergibt bei `dy=0, r=10` **keinen** Treffer. Erst in Q8 zu falten und dann zu kürzen ergäbe dagegen `trunc(-10,5) = -10` und einen Treffer. Auch das getrennte Kürzen beider Positionen vor der Differenzbildung verliert den Übertrag aus den Nachkommabits. Die Angleichung mit dem [Autopiloten](#autopilot) wäre eine gesonderte Spielregeländerung.
+In the last example `dy=0, r=10` misses. Folding Q8 first would give `trunc(−10.5) = −10`, a hit. Truncating both positions separately also loses fractional carry. The exact unfurled Q8 acceptance intervals would be `abs(d) < (r+1)×256` or `abs(d) ≥ (S-r)×256`, with different endpoint inclusion.
 
-Für einen späteren Vergleich direkt in Q8 wären die exakten gültigen Intervalle `abs(d) < (r+1)·256` oder `abs(d) ≥ (S-r)·256`, mit **unterschiedlicher** Inklusivität. Ein bloßer Vergleich mit `r·256` verwirft z. B. `r·256+1` zu früh.
+## Physics
 
-## Kann die Welt auf 24-Bit-Positionen wechseln?
+Signed ADL `int` spans −8,388,608 to 8,388,607. These conservative bounds assume current game-generated inputs, not arbitrary objects. Units are Q8 unless stated otherwise.
 
-Signed ADL-`int`: −8.388.608…8.388.607. Die folgenden Grenzen sind bewusst konservative Komponenten- bzw. Summengrenzen. Sie beruhen auf den im Spiel erzeugten Werten, nicht dem vollen Wertebereich beliebiger `Body`-Testobjekte. Q8, sofern nicht anders angegeben.
-
-### Spielphysik
-
-| Stelle | Rechnung und Grenze |
+| Operation | Bound |
 |---|---|
-| [Welt](../include/hit.h), [`move()`, `hit()`](../src/main.c#L84-L108) | `W=163.840`, `H=122.880`, größte Positionsdifferenzen 163.839 / 122.879. Vor dem Wrap mit maximalem Schuss-Schritt `[-3.072,166.911]` bzw. `[-3.072,125.951]`. Ein Fold pro Achse genügt. Beide zusätzlichen Mündungsbewegungen verwenden ebenfalls jeweils `move()`. |
-| [`spawn()`, `burst()`, `wave()`, `respawn()`](../src/main.c#L109-L113) | Asteroid ±200, Partikel ±500; größte Wellen-X-Position `(40+9·57)·256=141.568`, Y höchstens `420·256=107.520`. Respawn `(81.920,61.440)`. Fragmente übernehmen normalisierte Positionen. |
-| [`update()`](../src/main.c#L143-L166) | `abs(dx/dy) ≤ 256`. Vor dem Clamp maximal `1.024+32=1.056`, danach ±1.024; Dämpfung `m+127 ≤ 1.151`. Spielerschuss maximal `1.024+8·256=3.072`. Hyperspace-Ziele höchstens `639·256` und `479·256`. |
-| [`update_ufo()`](../src/main.c#L120-L142) | Kleines UFO X maximal `448+64·10=1.088`, großes 576; Y maximal 384, Projektile ±1.280. Bei Austritt ist X vor dem Entfernen höchstens 164.927 bzw. mindestens −1.088. Der Y-Bereich wird auf `[5.120,117.760]` begrenzt. Bei der Erzeugung verbreitert `level` das Vorzeichenprodukt auf unsigned; siehe [Bewertung](NATIVE24.md). |
-| Kleines UFO, Zielsuche | Die **ungefaltete** Q8-Differenz wird vor dem Skalarprodukt durch 256 geteilt. Damit gilt `abs(dot) ≤ (639+479)·256=286.208`. Das Skalarprodukt direkt mit den Q8-Positionen wäre nicht 24-Bit-sicher. |
-| [`title_init()`](../src/main.c#L256-L264) | Richtung × Geschwindigkeit höchstens `256·120=30.720`, danach durch 256 geteilt. Positionen und Wrap wie im Spiel. |
-| [`render_pixel()`](../src/main.c#L183-L199) | `int32_t` Q8 → `int` in [−8.388.608, 8.388.607]. Korrektur um +1 nur bei negativem ganzzahligem Anteil und Rest ≠ 0. [Nachweis und Tests](RENDERER.md#arithmetik-und-maschinencode). |
-| Quadratabstände | Selbst die Halbdistanzen **in Pixeln** ergeben nur `320²+240²=160.000`. Dagegen allein `81.920²` in Q8 überschreitet sogar signed 32 Bit. Auch `50²·256²=163.840.000` passt nicht in 24 Bit. Erst kürzen, dann quadrieren. |
+| World and movement | W=163,840, H=122,880; maximum differences 163,839 / 122,879. With a ±3,072 shot step, pre-wrap X is [−3,072,166,911] and Y [−3,072,125,951]. One wrap suffices. Each extra muzzle advance calls `move` separately. |
+| Spawn, burst, wave, respawn | Asteroids ±200, particles ±500. Wave X ≤ `(40+9×57)×256=141,568`, Y ≤ `420×256=107,520`. Respawn (81,920, 61,440). Fragments inherit normalized positions. |
+| Player | Direction components ≤256 in magnitude. Before clamping, at most 1,024+32=1,056; afterwards ±1,024. Damping numerator ≤1,151. Shot ≤1,024+8×256=3,072. Hyperspace ≤639×256 / 479×256. |
+| UFO | Small X speed ≤448+64×10=1,088, large ≤576. Y speed ≤384. Shots ±1,280. X before removal −1,088 to 164,927. Clamp Y to 5,120–117,760. See [spawn promotions](NATIVE24.md#changes-and-bounds). |
+| Small UFO aim | Divide the **unfolded** Q8 difference by 256 first. Then `abs(dot) ≤ (639+479)×256=286,208`. Full Q8 products would exceed signed 24 bits. |
+| Title | Direction × speed ≤256×120=30,720 before division. Same wrapping as gameplay. |
+| Renderer | All signed 32-bit Q8 values map to signed 24-bit pixels. Correct a negative high part by +1 only with a nonzero remainder. [Details](RENDERER.md#arithmetic). |
+| Squared distances | Pixel half-spans give `320²+240²=160,000`. In Q8 even `81,920²` exceeds signed 32 bits and `50²×256²=163,840,000` exceeds signed 24 bits. Truncate first. |
 
-### Autopilot
+## Autopilot
 
-Der Autopilot faltet bereits auf Q8-Ebene. Diese eigene Reihenfolge ist bei einer reinen Typänderung ebenfalls zu erhalten.
+[The planner](../src/autopilot.c) folds **in Q8**. A type-only change must preserve that order.
 
-| Funktion | Zwischenwerte und Grenzen |
+| Operation | Intermediate bounds |
 |---|---|
-| [`wrap()`, `magnitude()`](../src/autopilot.c#L5-L6) | `span/2` ist 81.920 / 61.440. Rückgabe einschließlich beider Enden. `max + min/2` auf gefalteten Pixelwerten höchstens 440, bei den aktuellen Schiffsgeschwindigkeiten höchstens 1.536. Betragsbildung erreicht nie `INT24_MIN`. |
-| [`aim()`](../src/autopilot.c#L11-L33) | Ausgangsdifferenz nach Fold höchstens 81.920 / 61.440. Relativgeschwindigkeit zu Asteroid/UFO höchstens `1.088+1.024=2.112` bzw. `384+1.024=1.408`. Erste Flugzeit höchstens `440/8=55`. Vor **jeder** Multiplikation `t ≤ 85`. Produkte bis 179.520 / 119.680, Summen bis 261.440 / 181.120. |
-| `aim()`, Verfeinerung und Richtung | Nach Division maximal 1.021 / 707 Pixel; Norm höchstens 1.374 und neuer ungekappter Zeitwert höchstens 171. Das nächste Produkt ist wieder gekappt. `abs(dot) ≤ (1.021+707)·256 = 442.368`. UFO-Bonus 48 und `best=32767` passen. |
-| [`assess()`](../src/autopilot.c#L51-L73) | Einschließlich Feindschüssen `abs(vrel) ≤ 1.280+1.024=2.304` pro Achse. `sx/sy ≤ 34.560` im Betrag, `abs(vrel)·horizon ≤ 207.360` bei höchstens 90 Ticks. Abweisungsgrenze `r+24+810 ≤ 870` Pixel (konservativ `r≤36`). |
-| `assess()`, letzte Iteration | Die Schleife erhöht `x/y` noch **nach** der Probe bei 90, intern also bis 105 Ticks. Maxima `81.920+105·2.304=323.840` / `61.440+105·2.304=303.360`. Während des Faltens werden diese Beträge nur kleiner. Bei sehr kurzen Geschosslebensdauern ist der Horizont geringer. |
-| `assess()`, Kosten und Notfall | Norm höchstens 440; `t/4 ≤ 22`. Die Quadrate entstehen nach den Achsentests (`r ≤ 36`, Summe höchstens 2.592). Ausweichvektoren liegen in ±320 / ±240 Pixeln; Ersatz `vrel/16` höchstens 144, sonst Fallback 1. |
-| [`evade_plan()`, `auto_control()`](../src/autopilot.c#L74-L119) | Ausweich-Skalarprodukt im Betrag höchstens `(320+240)·256=143.360`. Winkel, Differenzen, Richtungsmaske und Wartezeiten sind klein. **Nicht** unverändert in 24 Bit übernehmen: `dotbest=-2147483647L` in `aim()` und `evade_plan()`. In `update_ufo()` verwendet Stage 2 deshalb `INT_MIN`. |
+| `wrap`, `magnitude` | Half spans 81,920 / 61,440 inclusive. `max + min/2` ≤440 on folded pixel values, ≤1,536 for current ship speeds. No absolute value reaches `INT24_MIN`. |
+| `aim` | Relative speeds ≤2,112 / 1,408. Initial time ≤440/8=55. Cap at 85 before every product. Products ≤179,520 / 119,680, sums ≤261,440 / 181,120. |
+| Aim refinement | After division ≤1,021 / 707 pixels; norm ≤1,374; next uncapped time ≤171. `abs(dot) ≤ (1,021+707)×256=442,368`. UFO bonus 48 and `best=32767` fit. |
+| `assess` | Relative speed ≤1,280+1,024=2,304 per axis including enemy shots. Step ≤34,560. Horizon ≤90, product ≤207,360. Rejection bound `r+24+810 ≤870` pixels for conservative `r≤36`. |
+| Last iteration | The update **after** the 90-tick sample reaches 105 ticks. Maxima `81,920+105×2,304=323,840` / `61,440+105×2,304=303,360`. Folding can only reduce the magnitude. Short-lived shots use a shorter horizon. |
+| Costs and emergencies | Norm ≤440, `t/4 ≤22`. Axis checks precede squares (`r≤36`, sum ≤2,592). Avoidance vector within ±320 / ±240 pixels; fallback relative speed divided by 16 ≤144, then fallback 1. |
+| `evade_plan`, `auto_control` | Avoidance dot magnitude ≤143,360. Do **not** narrow `dotbest=-2147483647L` in `aim` or `evade_plan` unchanged. Stage 2 uses `INT_MIN` for UFO targeting. |
 
-### Empfehlung
+## Layout and limits
 
-* **Umgesetzt:** 24-Bit-Differenzen im Kollisionskern, [lokale 24-Bit-Spielphysik](NATIVE24.md) und [Q8-Pixelumrechnung](RENDERER.md#arithmetik-und-maschinencode). Die ABI und die 32-Bit-Positionen bleiben erhalten. Die ADL-Implementierung setzt `x` an Offset 0 und `y` an Offset 4 voraus; [statische Assertions](../include/hit.h) prüfen dies. Die Pixelumrechnung liest drei Bytes ab dem zweiten Positionsbyte und setzt ebenfalls das aktuelle Vier-Byte-Format voraus.
-* **Später:** 24-Bit-Positionen und Prognosezwischenwerte sind bei diesen Invarianten rechnerisch möglich. Signed-Typen und Konstanten durchgängig prüfen: `256L`, `640L`, `int32_t`-Casts und unsigned-Horizonte können Ausdrücke verbreitern oder Vorzeichen ändern. Für `abs(v)·horizon` ist der unsigned-Fall nur wegen des nichtnegativen Operanden unkritisch. Host-`int` simuliert keine 24-Bit-Überläufe.
-* Ein reiner Layoutwechsel spart auf dem Ziel 2 Bytes pro `Body`: bei `28+4+16+2+1+6+5=62` Einträgen maximal **124 Bytes** in den statischen Körpern bei gleicher Packung. Der Nutzen müsste aus schnellerer Arithmetik kommen. Separate Auswertung gegen identische Tick-Traces und neue ASM-Offsets erforderlich.
-* Timer, Score und andere unabhängige 32-Bit-Zähler bleiben außerhalb dieser Aussage. Neue Kräfte, höhere Geschwindigkeiten, andere Spielfeldgröße oder längere Prognosen erfordern eine erneute Bereichsprüfung.
+Local 24-bit intermediates do not change the ABI. ADL expects 32-bit X/Y at offsets 0 and 4; pixel conversion copies three bytes starting one byte into each field. A hypothetical packed layout change would save two bytes per body, at most 124 bytes for `28+4+16+2+1+6+5=62` bodies. It would require new assembly offsets and traces. Host `int` does not model 24-bit overflow. Audit signedness, unsigned horizons and `long` constants separately. These bounds do not cover score or independent timers. Recheck them for new forces, speeds, field sizes or prediction horizons.

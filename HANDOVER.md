@@ -1,8 +1,8 @@
-# AGONOIDS – engineering handover (2026-12-17)
+# AGONOIDS 0.2.1 – engineering handover
 
 ## Resume here
 
-Branch `optimization/0.2.1`, through Stage 3, validated locally and on Console8 for both fixed-tick scenarios. The version string is still **0.2.0**. No release or tag. Read the [results](optimization/STATUS.md) and [prioritized follow-up](optimization/NEXT.md) before changing the baseline.
+The standard build includes Stages 1–3 and the vector-font corrections. It shows **0.2.1** on the title screen, benchmark page, `--help` and `--version`. The Console8 measurements below use the archived development builds labeled **0.2.0**, before the punctuation and version changes. Read the [results](optimization/STATUS.md) and [follow-up](optimization/NEXT.md) before changing the baseline.
 
 | Source snapshot | Commit | Console8 AVG display W1 / W10 |
 |---|---|---|
@@ -13,7 +13,7 @@ Branch `optimization/0.2.1`, through Stage 3, validated locally and on Console8 
 
 These are submissions, truncated to tenths. Compare each change with **its own** BASE run. Stage 3: 45.499445 → 46.261449 and 36.246530 → 37.245974 submissions/s (+1.67% / +2.76%, one pair each). The CPU model saved 56.25% / 56.65% in `render` and 22.66% / 21.50% in the timed loop. It renders once per tick with synthetic I/O; real hardware can catch up multiple simulation ticks per frame. The difference does not establish a VDP bottleneck.
 
-**Suggested next assignment:** design a separate timing experiment against Stage 3. Attribute long intervals to scheduler, simulation, packet generation, `mos_puts`/UART backpressure or swap/VBLANK, including possible overlap. Calibrate instrumentation overhead and compare to an uninstrumented control before selecting an optimization. Keep standard firmware and the archived evidence. No repeat of the four completed Stage 3 runs is needed to close this milestone.
+**Future profiling:** use an uninstrumented 0.2.1 control to separate scheduling, simulation, packet generation, `mos_puts`/UART backpressure and swap/VBLANK. Account for overlap and measurement overhead. Preserve the archived evidence.
 
 ## Project scope
 Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0 is the initial public source baseline. Single-player gameplay supports keyboard and selectable Atari-compatible joystick input. Gameplay and UI use vector graphics, with optional raster diagnostics. The game requires standard VDP firmware. Planned modes include cooperative and competitive local multiplayer.
@@ -41,7 +41,9 @@ Left/right rotate, up thrust, fire or space shoots, down activates hyperspace. M
 ## Rendering and vector font
 Mode 129: 640x480, four colours, double buffered. Palette black/grey/white/red. Commands accumulate in a 4096-byte buffer; clear, draw, then VDU 23,0,C3 swap. Reusable VDP buffers: rocks 5000–5008; ships/flames 5010–5137; UFO 5140–5141; HUD ship 5142; glyphs from 5200. Precomputed rock, ship and flame geometry is uploaded at startup.
 
-`src/vectorfont.c` implements a custom stroke font on a 4x6 grid with sizes 12, 20, 32 and 48. Supported characters are uppercase A–Z, digits 0–9, space and punctuation (`.-!?*/:^&`). Unsupported characters map to `?`. Glyphs use reusable per-size VDP buffers initialized at startup. `vectorfont_width()` supports text alignment. UI coordinates are top-origin.
+`src/vectorfont.c` implements a custom stroke font on a 4x6 grid with sizes 12, 20, 32 and 48. Supported characters are uppercase A–Z, digits 0–9, space and punctuation (`.-!?*/:^&,;`). Unsupported characters map to `?`. Glyphs use reusable per-size VDP buffers initialized at startup. `vectorfont_width()` supports text alignment. UI coordinates are top-origin.
+
+The old dot ran from grid column 1 to 2, so at size 48 it spanned x=8…16 instead of centering on x=16. The `.Y` path token now places one pixel (12/20) or a 3×3 square (32/48) on column 2, ending at row Y. `.`, `!` and `?` use row 6; `:` and `;` share rows 2 and 5. Comma and semicolon tails end on the baseline. Their buffers follow the original four banks, preserving existing IDs, spacing and initials selection.
 
 ## User interface
 Red (logical colour 3): title, title highscore, HIGH SCORES, NEW HIGH SCORE!, GAME OVER, selected initial and marker. White (2): highscore rows, primary prompts and HUD. Grey (1): table headings and secondary labels. HUD reserve count equals lives minus active ship. The title footer displays credits in grey size 12; the shared `AGONOIDS_VERSION` string appears right-aligned with a 12 px margin at y=456. `--help` and `--version` use the same definition in `include/version.h`.
@@ -78,7 +80,7 @@ These are synthetic loads, not game object limits. Emulator results not a substi
 
 ## Validation
 
-From the project root, use AgonDev 0.23 (`-Oz`), GCC with ASan/UBSan, Python 3, full local history, the pinned [CEmu core](optimization/STATUS.md#6-reproduktion) and AgonDev sources at `../agondev-license-review` or `AGONDEV_SOURCE`. Set `CEMU` to the absolute `core` directory. Run:
+From the project root, use AgonDev 0.23 (`-Oz`), GCC with ASan/UBSan, Python 3, full local history, the pinned [CEmu core](optimization/STATUS.md#reproduction) and AgonDev sources at `../agondev-license-review` or `AGONDEV_SOURCE` (absolute path). Set `CEMU` to the absolute `core` directory. Run:
 
 ```sh
 make
@@ -92,24 +94,24 @@ cc -std=c11 -O2 tests/textformat-test.c src/textformat.c -o optimization/build/t
 optimization/build/textformat-test
 ./tests/setflag/build.sh
 python3 -B optimization/audit.py bin/agonoids.map bin/ago-ref.map bin/ago-combo.map optimization/build/rbase/agonoids.map
-cmp bin/agonoids.bin optimization/renderer/render.bin
+cmp bin/agonoids.bin optimization/build/render.bin
 ```
 
 Stage 3 passed these checks, including 7,200 byte-exact state and VDP packet comparisons against Stage 2, negative Q8/edge and HUD tests, and unchanged 106 runtime members. Standard file: 43,484 bytes, 6,036 mutable static bytes, 194 bytes observed below `render` entry (not a system-wide stack bound). Run the [setflag binary](tests/setflag/README.md) for the 499 target cases; revision 003 passed again in Fab CLI. These tests complement the [manual checklist](tests/README.md); the fixed-tick photos do not verify sound, input or persistence. Earlier Console8 gameplay smoke tests covered keyboard input and UFO collisions.
 
-**Reproduction:** `physics` rebuilds Stage 1 BASE and Stage 2; `renderer` rebuilds Stage 2 BASE and the current ADL game. These targets check against archived images and fail on binary drift. To reproduce Stage 3 after further changes use an isolated checkout of `6b7fb32` with its parent history. Keep experimental files under ignored `optimization/build/`. Do not replace versioned measurements or expected hashes to make a candidate pass.
+**Reproduction:** `physics` rebuilds Stage 1 BASE and Stage 2; `renderer` rebuilds Stage 2 BASE and Stage 3 (`6b7fb32`) and compares both with the archived images. It then rebuilds Stage 3 with the current `src/vectorfont.c` and applies the explicit 0.2.1 labels. The current ADL binary must match that `optimization/build/render.bin` byte for byte (43,973 bytes with the punctuation fix). Keep experimental files under ignored `optimization/build/`. Do not replace versioned measurements or expected hashes to make a candidate pass.
 
 | MOS `EXEC /…` scripts (BASE → candidate) | W1, seed 123 | W10, seed 4242 |
 |---|---|---|
-| [Stage 1](optimization/BENCHMARK.md#direkt-starten), `optimization/game/` **from `fd6c816`** | `bref1.txt` → `badl1.txt` | `bref10.txt` → `badl10.txt` |
+| [Stage 1](optimization/BENCHMARK.md#stage-1-replay), `optimization/game/` **from `fd6c816`** | `bref1.txt` → `badl1.txt` | `bref10.txt` → `badl10.txt` |
 | [Stage 2](optimization/physics/) | `basew1.txt` → `n24w1.txt` | `basew10.txt` → `n24w10.txt` |
 | [Stage 3](optimization/renderer/) | `rbase1.txt` → `render1.txt` | `rbase10.txt` → `render10.txt` |
 
-Use the matching binaries and `SHA256SUMS` from the same directory and revision. Today's `optimization/game/` has Stage 2 physics. All cases: 3,600 ticks, Mode 129, three lives, FULL/FAST, sound off, UFO/damping/hyperspace on. W1 `10A1CA66`, W10 `1B78125C`, zero game overs. See [Stage 3 counts](optimization/RENDERER.md#console8-ergebnisse) for window and histogram interpretation.
+Use the matching binaries and `SHA256SUMS` from the same directory and revision. The 0.2.1 tree's `optimization/game/` has Stage 2 physics. All cases: 3,600 ticks, Mode 129, three lives, FULL/FAST, sound off, UFO/damping/hyperspace on. W1 `10A1CA66`, W10 `1B78125C`, zero game overs. See [Stage 3 counts](optimization/RENDERER.md#console8-results) for window and histogram interpretation.
 
 ## Compiler workarounds
 
-AgonDev 0.23 `-Oz` emitted an increment before the load in an early `*p++` benchmark hash loop. Stage 1 used indexed reads, Stage 2 onward explicit field serialization. Keep the independent hash check and tests with different frame schedules. Signed division by powers of two can call general runtime helpers; a plain negative right shift does not implement truncation toward zero. Preserve the checked C/ADL workarounds. Track these as separate correctness and optimization investigations for the future `ez80-compiler-tests` project; [reproducer](optimization/repro.c) and [issue draft](optimization/ISSUE.md) remain local.
+AgonDev 0.23 `-Oz` emitted an increment before the load in an early `*p++` benchmark hash loop. Stage 1 used indexed reads, Stage 2 onward explicit field serialization. Keep the independent hash check and tests with different frame schedules. See the [post-increment reproduction recipe and issue draft](optimization/POST-INCREMENT.md). Separately, signed division by powers of two can call general runtime helpers; a negative right shift alone does not truncate toward zero. The [division reproducer](optimization/repro.c) and [optimization request](optimization/ISSUE.md) concern code quality. Neither draft has been submitted upstream.
 
 ## Design rationale
 - Q8 fixed-point simulation keeps per-tick arithmetic inexpensive on the eZ80. Precomputed direction vectors and resident VDP geometry avoid repeated trigonometry and geometry transmission during gameplay.
@@ -144,7 +146,7 @@ AgonDev 0.23 `-Oz` emitted an increment before the load in an early `*p++` bench
 
 ## Licensing and release workflow
 
-Project-authored material is GPL-3.0-or-later except the MIT-licensed `src/setflag.asm` and project-owned regression test files in `tests/setflag/`. See CLEANROOM.md and LICENSES/MIT.txt. The AgonDev maintainer confirmed LGPL-3.0 for the runtime. See THIRD-PARTY-NOTICES.md for upstream provenance, zlib startup code and remaining limitations. The v0.23 revision is 6d22823679b8d0efadc62e47b75fa669fd8ace0b. The release script checks the installed version path, upstream tag and linker map; these checks do not prove complete provenance or binary/source identity.
+Project-authored material is GPL-3.0-or-later except the MIT-licensed `src/setflag.asm` and project-owned regression test files in `tests/setflag/`. See CLEANROOM.md and LICENSES/MIT.txt. The AgonDev maintainer confirmed LGPL-3.0 for the runtime. See [third-party notices](THIRD-PARTY-NOTICES.md) for the v0.23 tag object, source commit, zlib startup code and provenance limitations. The release script checks the installation path, tag, source revision and linker map. These checks do not prove complete provenance or binary/source identity.
 
 Run `./scripts/release.sh` with an agondev source checkout at `../agondev-license-review` (override with `AGONDEV_SOURCE`). It clean-builds and creates the binary ZIP and SHA-256 file in ignored `dist/`. Verify source availability, completeness, relinking instructions and applicable notices before publishing. The ZIP references upstream source rather than redistributing it. Publish the matching application source tag and binary assets manually. Keep v0.1.0 unchanged.
 
@@ -152,7 +154,7 @@ Run `./scripts/release.sh` with an agondev source checkout at `../agondev-licens
 
 Bounded integer text formatting replaces printf-family calls. The current eZ80 ADL `__setflag` helper (independent LLM iteration 2, regression revision 003) is MIT-licensed. It occupies 12 bytes in `.text.__setflag`, with no DATA or BSS allocation. The dedicated test passed 256 flag/register probes and 243 comparison cases in both emulator and Console8. The game and test helper source and object files were confirmed identical. See CLEANROOM.md for the development process and tests/setflag/README.md for test coverage.
 
-The 0.2.0 linker map lists 106 runtime members, none matching known Zilog copyright-marked objects or nanoprintf. Compared with 0.1.1, the sole added member is `bshru.o`, from `src/lib/libclang/bshru.src`. Its instruction sequence matches CEDev `src/crt/bshru.src`; CEDev commit `1580ad132665156b83ca9210821e407f92293b95` documents the 2021 optimization by Zachary Wassall. No conflicting license notice was identified in the inspected source. This review is not a comprehensive provenance audit.
+The 0.2.1 and 0.2.0 linker maps list the same 106 runtime members, none matching known Zilog copyright-marked objects or nanoprintf. Compared with 0.1.1, the sole added member is `bshru.o`, from `src/lib/libclang/bshru.src`. Its instruction sequence matches CEDev `src/crt/bshru.src`; CEDev commit `1580ad132665156b83ca9210821e407f92293b95` documents the 2021 optimization by Zachary Wassall. No conflicting license notice was identified in the inspected source. This review is not a comprehensive provenance audit.
 
 ## Autopilot development modes
 

@@ -108,11 +108,20 @@ game-rbase: game-n24
 	$(MAKE) -W src/main.c -C build/stage2 HIT=adl OBJDIR=../rbase-obj BINDIR=../rbase
 	python3 -c 'from pathlib import Path; a=Path("physics/ago-n24.bin").read_bytes(); assert a.count(b"ADL NATIVE24")==1 and a.replace(b"ADL NATIVE24",b"ADL N24 BASE")==Path("build/rbase/agonoids.bin").read_bytes()'
 
+STAGE3 := 6b7fb32480b5751f1a02e388a7b26fce526b5f4c
 renderer: game-rbase game-adl
 	python3 -B audit.py build/n24/agonoids.map build/rbase/agonoids.map build/adl/agonoids.map
-	cmp build/rbase/agonoids.bin renderer/rbase.bin
-	cmp build/adl/agonoids.bin renderer/render.bin
 	cd renderer && sha256sum -c SHA256SUMS
+	cmp build/rbase/agonoids.bin renderer/rbase.bin
+	# Reproduce the Console8 image first, then substitute only the font and version labels.
+	mkdir -p build/stage3
+	git -C .. archive $(STAGE3) Makefile include src | tar -x -C build/stage3
+	$(MAKE) -W src/vectorfont.c -C build/stage3 HIT=adl
+	cmp build/stage3/bin/agonoids.bin renderer/render.bin
+	cp ../src/vectorfont.c build/stage3/src/
+	$(MAKE) -W src/vectorfont.c -C build/stage3 HIT=adl
+	python3 -c 'from pathlib import Path; a=Path("build/stage3/bin/agonoids.bin").read_bytes(); Path("build/render.bin").write_bytes(a.replace(b"0.2.0",b"0.2.1").replace(b"AGONOIDS   /   BENCHMARK",b"AGONOIDS 0.2.1 BENCHMARK"))'
+	cmp build/adl/agonoids.bin build/render.bin
 
 renderer-test: renderer build-cpu
 	python3 -B renderer_test.py

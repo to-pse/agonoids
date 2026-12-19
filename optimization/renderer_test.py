@@ -15,7 +15,7 @@ from physics_test import snapshot
 
 PROBE = ct.CFUNCTYPE(None,ct.c_uint32,ct.c_uint32,ct.c_uint32)
 watch = (ct.c_uint8 * len(ram)).in_dll(cpu,'watch')
-IMAGES = {'rbase':Path('renderer/rbase.bin'), 'adl':Path('renderer/render.bin')}
+IMAGES = {'rbase':Path('renderer/rbase.bin'), 'adl':Path('build/render.bin')}
 
 
 def edges(variant):
@@ -156,7 +156,7 @@ if __name__ == '__main__':
     for seed,wave in [(123,1),(4242,10)]:
         results = []
         for variant,image in IMAGES.items():
-            load,run = image.with_name(f'{image.stem}{wave}.txt').read_text().splitlines()
+            load,run = Path(f'renderer/{image.stem}{wave}.txt').read_text().splitlines()
             assert load == f'LOAD /{image.name}'
             args = script_args(seed,wave,'b')
             assert run.split() == ['RUN','.',*args[1:]]

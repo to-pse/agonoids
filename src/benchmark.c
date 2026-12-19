@@ -4,6 +4,7 @@
 #include "../include/benchmark.h"
 #include "../include/options.h"
 #include "../include/textformat.h"
+#include "../include/version.h"
 
 /* At most one frame per simulation tick (CLI limit 1,000,000).
  * A full interval or the entire run always spans at least two MOS ticks. */
@@ -45,7 +46,7 @@ size_t benchmark_report(const Benchmark *b, const char *kernel, uint32_t hash,
     text_begin(&t, (char *)buffer, capacity-3);
     uint32_t elapsed = b->last - b->start;
     unsigned avg = fps10(b->frames, elapsed);
-    text_add(&t, "\x04\x0c\x11\x02\r\n    AGONOIDS   /   BENCHMARK 01      ");
+    text_add(&t, "\x04\x0c\x11\x02\r\n    AGONOIDS " AGONOIDS_VERSION " BENCHMARK 01      ");
     text_add(&t, kernel);
     text_add(&t, "   " BENCH_OPT "   MODE 129\r\n");
     value(&t, "\r\n    SEED ", options.seed);

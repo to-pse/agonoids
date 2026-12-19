@@ -1,10 +1,10 @@
-# AGONOIDS 0.2.0
+# AGONOIDS 0.2.1
 
 Original vector arcade space game for Agon Console8. Native eZ80 C, existing VDP firmware, Atari joystick and keyboard controls.
 
 ## Screenshots
 
-Screenshots captured in the Fab Agon Emulator at the native 640 × 480 game resolution.
+The title preview renders the 0.2.1 game's VDP commands in software. The gameplay and high-score screenshots are from the Fab Agon Emulator. All three show the native 640 × 480 layout.
 
 ![AGONOIDS title screen](screenshots/agonoids_start.png)
 
@@ -14,7 +14,7 @@ Screenshots captured in the Fab Agon Emulator at the native 640 × 480 game reso
 
 ## Download and play
 
-Download the binary ZIP from [GitHub Releases](https://github.com/to-pse/agonoids/releases). Extract `agonoids.bin` to the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts.
+Download `agonoids-0.2.1.zip` and its `.sha256` file from [GitHub Releases](https://github.com/to-pse/agonoids/releases). Run `sha256sum -c agonoids-0.2.1.zip.sha256` in the download directory to verify it. Extract `agonoids.bin` to the root of the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts. Existing 0.2.0 high scores use the same format.
 
 ## Build and play
 
@@ -26,7 +26,7 @@ Build with agondev 0.23: `make`. Copy `bin/agonoids.bin` to SD; load and run fro
 - Persistent high scores with three-character initials.
 - Two UFO sizes; UFOs and their projectiles can destroy asteroids without awarding player points. Small UFO aim spread decreases with wave number.
 - Dynamic background pulse (110/146 Hz triangle, channel 9), thrust and arcade sound effects.
-- Shared version definition in `include/version.h` for title screen and CLI.
+- Shared version definition in `include/version.h` for the title screen, benchmark report, CLI and release package.
 
 ## Autopilot and demonstrations
 
@@ -52,13 +52,22 @@ A non-OFF startup mode skips the title and restarts automatically after the two-
 
 ## Fixed-tick benchmark
 
-After `LOAD /agonoids.bin`, use `RUN . --benchmark=3600`. The benchmark runs 3,600 gameplay ticks with normal double buffering, then holds a single results page until Escape. Escape also cancels a running test. Defaults: seed 123, wave 1, three lives, FULL/FAST, sound off. Override with the usual `--seed`, `--start-wave`, `--lives`, `--auto`, `--auto-timing` or `--sound` options. Only Escape is read during a benchmark. No live diagnostics or highscore access.
+After `LOAD /agonoids.bin`, choose one MOS command:
+
+| Scenario | Command | Expected state hash |
+|---|---|---|
+| Wave 1 | `RUN . --benchmark=3600` | `10A1CA66` |
+| Wave 10 | `RUN . --benchmark=3600 --seed=4242 --start-wave=10` | `1B78125C` |
+
+`--benchmark=N` runs 1–1,000,000 simulation ticks with normal double buffering, then holds the results page until Escape. Escape also cancels a running test. Defaults: seed 123, wave 1, three lives, FULL/FAST, sound off. Override with `--seed`, `--start-wave`, `--lives`, `--auto`, `--auto-timing` or `--sound`. Only Escape is read during a benchmark. Live diagnostics and high scores are disabled. Compare hashes for identical settings; the number of submitted frames may differ.
 
 See the [performance summary](optimization/STATUS.md) for all three stages and the [Console8 benchmark protocol](optimization/BENCHMARK.md) for timing and state hashes. The [physics](optimization/NATIVE24.md) and [renderer](optimization/RENDERER.md) comparisons each use the same ADL collision kernel in both games.
 
 ## Release and development
 
-Version 0.2.0 adds autopilot, continuous demonstrations and an independently developed MIT-licensed signed-comparison helper. New highscore entries are highlighted in red during their first table visit. Gameplay has been smoke-tested on Console8; exhaustive regression is not claimed. Cooperative multiplayer is planned for 0.3.0 and competitive multiplayer for 0.4.0.
+Version 0.2.1 speeds up collisions, physics and drawing, adds repeatable benchmarks and centers punctuation in the vector font. In the wave-10 Console8 runs the original C reference with the benchmark submitted 32.48 frames/s; the final optimization stage submitted 37.25. Intervals of at least eight MOS ticks fell from 87 to 29. These are individual runs, not a direct test of the 0.2.0 release or a measurement of monitor refresh.
+
+The standard `make` build uses AgonDev 0.23 `-Oz`, ADL collisions, native 24-bit physics intermediates and the optimized renderer. `make HIT=ref` and `make HIT=combo` build C collision variants for comparison only.
 
 See [HANDOVER.md](HANDOVER.md) for architecture, hardware, empirical benchmarks and next steps, [benchmarks](benchmarks/README.md) for reproducible experiments and [manual tests](tests/README.md) for regression checks.
 

@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - Use ADL collision checks, bounded native 24-bit physics arithmetic and faster Q8 rendering while preserving the game-state layout.
 - Add reproducible fixed-tick benchmarks, Console8 measurements and linked-game state and rendering regressions. See the [performance summary](optimization/STATUS.md).
+- Center the dots in `.`, `!`, `?` and `:` at all four vector-font sizes, including large highscore initials. Add matching comma and semicolon glyphs.
 
 ## 0.2.0
 

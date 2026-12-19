@@ -10,7 +10,8 @@ and copyright notices.
 
 - Project: https://github.com/AgonPlatform/agondev
 - Version: v0.23
-- Commit: 6d22823679b8d0efadc62e47b75fa669fd8ace0b
+- Annotated tag object: `6d22823679b8d0efadc62e47b75fa669fd8ace0b`
+- Source commit: `43b66c104c5b99a3048a4905f6dd8c8e1f8d2af3`
 - License: LGPL-3.0, as confirmed by the AgonDev maintainer,
   with the provenance qualifications below.
 
@@ -47,6 +48,8 @@ The AGONOIDS 0.2.0 linker-map review found no known Zilog
 copyright-marked objects or nanoprintf among 106 runtime archive members.
 The sole added member compared with 0.1.1, bshru.o, was reviewed
 against CEDev source and history.
+The 0.2.1 release map contains exactly the same 106 members as 0.2.0.
+The local 12-byte `__setflag` replaces the runtime helper in both versions.
 This is not a comprehensive provenance audit.
 
 ## MIT-licensed project component
@@ -59,10 +62,10 @@ Copyright (c) 2026 Tobias Erichsen. See LICENSES/MIT.txt and CLEANROOM.md.
 
 Binary distributions include applicable license texts and notices.
 Corresponding application source and build files are available at
-https://github.com/to-pse/agonoids/tree/v0.2.0
+https://github.com/to-pse/agonoids/tree/v0.2.1
 
 Unmodified runtime source and build files are available at
-https://github.com/AgonPlatform/agondev/tree/6d22823679b8d0efadc62e47b75fa669fd8ace0b
+https://github.com/AgonPlatform/agondev/tree/43b66c104c5b99a3048a4905f6dd8c8e1f8d2af3
 
 Recipients may rebuild the runtime and relink the application.
 Verify continued availability and completeness of these sources

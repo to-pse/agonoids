@@ -8,7 +8,7 @@ Benchmark: `make -C optimization benchmark-test CEMU=/path/to/CEmu/core` checks 
 
 Physics: `make -C optimization physics-test CEMU=/path/to/CEmu/core` compares [BASE and NATIVE24](../optimization/NATIVE24.md) at every tick and tests wrapping, damping, UFO motion and targeting. The build needs local commits `fd6c816` and `66e08e1`.
 
-Renderer: `make -C optimization renderer-test CEMU=/path/to/CEmu/core` compares [Stage 2 and the working tree](../optimization/RENDERER.md) at every tick, tests signed Q8 and HUD boundaries, and profiles the linked renderer. The build needs `66e08e1`.
+Renderer: `make -C optimization renderer-test CEMU=/path/to/CEmu/core` compares [Stage 2 and the working tree](../optimization/RENDERER.md) at every tick, tests signed Q8 and HUD boundaries, and profiles the linked renderer. The build needs `66e08e1` and `6b7fb32`.
 
 ## Manual smoke tests
 

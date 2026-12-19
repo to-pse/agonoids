@@ -1,90 +1,50 @@
-# Messanleitung: Console8 und Fab Agon Emulator
+# HIT LAB 01 on Console8 and Fab Agon Emulator
 
-[Status](STATUS.md) · [Console8-Messwerte und CPU-Modell](HARDWARE.md) · [Binärdateien](bin/) · [Prüfsummen](bin/SHA256SUMS)
+[Hardware results](HARDWARE.md) · [CPU model](STATUS.md#cpu-model) · [Whole-game benchmark](BENCHMARK.md)
 
-Für `-Oz` und `-O2` liegt je ein vollständiger HIT-LAB-Lauf auf der Console8 vor. Die folgenden Schritte dienen der Wiederholung des Mikrobenchmarks. Für die Messung der Spiel-FPS siehe [A/B-Test mit Autopilot](BENCHMARK.md).
+This is a collision and arithmetic microbenchmark. Complete Console8 results exist for `-Oz` and `-O2`. Use the following procedure to repeat them or compare other builds.
 
-## Ein Durchlauf
+## Running a trial
 
-1. Die vier Dateien `hit-Oz.bin`, `hit-Os.bin`, `hit-O2.bin`, `hit-O3.bin` aus `optimization/bin/` ins Stammverzeichnis der SD-Karte kopieren. Das **O ist ein Buchstabe**. Optional vor dem Kopieren im Verzeichnis `optimization/bin/` mit `sha256sum -c SHA256SUMS` prüfen. Nur die jeweilige `.bin` ist zum Start erforderlich, ohne Spiel oder zusätzliche Daten.
-2. SD-Karte sicher auswerfen, Console8 starten. Aus BASIC mit `*BYE` nach MOS. Für den ersten Lauf:
+1. In `optimization/bin/` verify `sha256sum -c SHA256SUMS`. Copy `hit-Oz.bin`, `hit-Os.bin`, `hit-O2.bin` and `hit-O3.bin` to the SD root. Safely eject. Exit BASIC with `*BYE`.
+2. At MOS use `LOAD /hit-Oz.bin`, then `RUN`. Verify `AGONOIDS  HIT LAB  01  -Oz` and `MODE 129`. Wait for `PASS hits=25058  Q8=3x128  incl. ADL`. If a check fails, capture the screen and stop.
+3. Press and release Space once. Allow several minutes. Each row has seven measurements. At `DONE. Photo please.` record the entire page including header and bottom rows. Escape returns to MOS.
+4. Reload each image before `RUN`. Record hardware, frequency, MOS, VDP, filename and trial order. For repeated measurements alternate order and keep settings fixed. Use at least three repeats per level for a spread.
 
-   ```text
-   LOAD /hit-Oz.bin
-   RUN
-   ```
+## Reading the tables
 
-3. Die Kopfzeile muss `AGONOIDS  HIT LAB  01  -Oz` und `MODE 129` zeigen. `Checking all kernels ...` abwarten. Der Selbsttest läuft vor jeder Messung und prüft auch den ADL-Code. Erwartet:
+Each cell is **MOS ticks / batches of 128**, with a five-digit batch count. Batch counts vary between cells. Never compare raw ticks alone.
 
-   ```text
-   PASS hits=25058  Q8=3x128  incl. ADL
-   ```
+The upper table compares an empty call with identical arguments returning zero, the original two long divisions (`ref`), corrected signed shift (`bias`), delayed Y division (`early`), native 24-bit division (`native`), 24-bit magnitude with logical shift and early X rejection (`combo`) and byte selection with three `MLT` operations (`adl`).
 
-   `hits` ist die Zahl geprüfter **Paare**, nicht die Zahl positiver Kollisionen. Bei `FAIL` bitte den ganzen Bildschirm mit Index und Kernel fotografieren. Die Messung ist dann gesperrt. Mit Leertaste oder Esc zurück zu MOS.
-4. Bei `PASS` **einmal Leertaste drücken und loslassen**. Bis `DONE` keine Taste drücken. Zeilen erscheinen nach jeweils sieben Messungen. Für 63 Zellen mit mindestens 240 Ticks sind es mindestens 15.120 Ticks plus Probeläufe und Selbsttest. Bei angenommenen 120 Ticks/s sind das gut zwei Minuten **allein für die gültigen Intervalle**. Mehrere Minuten pro Datei einplanen. Zum Abbruch Esc bis zum nächsten Intervallwechsel halten.
-5. Bei `DONE. Photo please.` den ganzen Bildschirm einschließlich Kopfzeile und der drei unteren Zeilen fotografieren. Die Tabelle bleibt stehen. Leertaste oder Esc kehrt in Modus 0 zu MOS zurück. Das Programm schreibt keine Messdatei auf die SD-Karte.
-6. Jeweils neu laden und starten:
-
-   ```text
-   LOAD /hit-Os.bin
-   RUN
-   ```
-   ```text
-   LOAD /hit-O2.bin
-   RUN
-   ```
-   ```text
-   LOAD /hit-O3.bin
-   RUN
-   ```
-
-Für einen ersten Vergleich reicht ein Foto pro Datei. Für belastbare Ergebnisse möglichst drei vollständige Durchgänge je Stufe, Reihenfolge beim zweiten Durchgang umkehren. Gerät, MOS, VDP, CPU-Takt bzw. Taktänderungen, Laufnummer und Auffälligkeiten mitgeben. Werden nur zwei Läufe möglich, sind `-Oz` und `-O2` besonders interessant. Die Spielgeschwindigkeit wird hier nicht gemessen.
-
-## Was steht auf dem Bildschirm?
-
-Jede Zelle zeigt **MOS-Ticks / Anzahl 128er-Blöcke**, rechts immer fünf Ziffern mit führenden Nullen. Die Felder stehen dicht beieinander. Die Blockzahl ist für jede Zelle individuell. Kleinere Tickzahlen allein bedeuten daher nicht schnelleren Code.
-
-| Obere Tabelle | Bedeutung |
-|---|---|
-| `empty` | gleicher Aufruf mit zwei Zeigern und Radius, liefert immer 0 |
-| `ref` | Original mit zwei signed 32-Bit-Divisionen |
-| `bias` | dieselben Differenzen mit Rundungskorrektur vor `>>8` |
-| `early` | Y erst nach bestandenem X-Test, Divisionen wie im Original |
-| `native` | beide Differenzen und Divisionen als signed 24-Bit-`int` |
-| `combo` | 24-Bit-Differenz, Betrag, logischer Shift, Wrap, frühe X-Ablehnung |
-| `adl` | eZ80-Assembler, Byteauswahl und drei `MLT` im Kreistest |
-
-Die nachstehende Verteilung ist aus den generierten Daten **ausgezählt**. Jede Zeile enthält exakt 128 Kandidaten. „X aus“ und „Y aus“ beziehen sich auf die logische Reihenfolge nach dem Wrap, „Kreis aus“ bedeutet beide Achsen innerhalb der Box, aber kein Treffer.
-
-| Reihe | X aus | Y aus | Kreis aus | Treffer | Zweck |
+| Profile | X rejected | Y rejected | Outside circle within box | Hits | Purpose |
 |---|---:|---:|---:|---:|---|
-| `field` | 118 | 9 | 0 | 1 | Unabhängige Positionen, typische Radien, viele weite Paare |
-| `mixed` | 64 | 32 | 11 | 21 | 50 % X-Ablehnung, 25 % Y-Ablehnung, 25 % Kreistest |
-| `xmiss` | 128 | 0 | 0 | 0 | Bestfall für frühe X-Ablehnung |
-| `ymiss` | 0 | 128 | 0 | 0 | Beide Achsen erforderlich, kein Kreistest |
-| `close` | 0 | 0 | 28 | 100 | Immer Kreistest; höchste Rechenlast ohne Wrap |
-| `seams` | 0 | 0 | 40 | 88 | Beide Achsen über Kanten gefaltet, immer Kreistest |
+| field | 118 | 9 | 0 | 1 | Independent positions and typical radii |
+| mixed | 64 | 32 | 11 | 21 | Half X misses, quarter Y misses, quarter circle tests |
+| xmiss | 128 | 0 | 0 | 0 | Best path for early rejection |
+| ymiss | 0 | 128 | 0 | 0 | Both axes without circle test |
+| close | 0 | 0 | 28 | 100 | Circle test without wrap |
+| seams | 0 | 0 | 40 | 88 | Both axes folded and circle test |
 
-`field` ist ein synthetisches Modell für die dominierenden Asteroidenpaare, kein aufgezeichneter Spielverlauf. Der Zyklus aus zehn Schuss-, einem Schiffs- und einem UFO-Paar orientiert sich an vier Spieler- und sechs Feindschüssen. Die Asteroidenradien sind 28/19/10, die Zuschläge 0, 8 oder 11/22. Bei 128 Eingaben endet der letzte Zyklus vorzeitig. `close` und `seams` erzwingen den langen logischen Pfad, nicht zwingend das absolute Taktmaximum für jedes Datenwort.
+Counts follow logical X then Y after wrapping. `field` is synthetic, not a game trace. It cycles through ten projectile, one ship and one UFO pair, using asteroid radii 28/19/10 plus 0, 8 or 11/22. The final cycle ends at 128 inputs. `close` and `seams` force a long logical path, not necessarily maximum cycles for every input.
 
-Die **untere Tabelle** misst `/256` getrennt für 16, 24 und 32 Bit. `empty` reicht den signed-Eingabewert durch. `sdiv` und `udiv` sind signed bzw. unsigned Division, `raw` ist der absichtlich anders rundende signed-Shift, `ushift` der logische Shift, `bias` die korrigierte signed-Fassung, `mag` Betrag mit Vorzeichenrückgabe. Die unsigned-Werte sind die gleichen Bitmuster. `raw` und `udiv` sind keine semantisch gleichwertigen Ersatzfunktionen für `sdiv`. Weitere Teiler und der separate ADL-Divisionsvorschlag stehen in den [lokalen CPU-Ergebnissen](results/cpu.csv).
+The lower table tests division by 256 at 16, 24 and 32 bits: input passthrough, signed and unsigned division, raw signed and logical shifts, bias-corrected shift and sign-restored magnitude. Unsigned probes reuse the bit patterns. Raw shift and unsigned division are not substitutes for signed truncation. See [CPU data](results/cpu.csv) for other divisors and the separate ADL probe.
 
-## Messverfahren und Auswertung
+## Timing and analysis
 
-* Übersetzungseinheiten für Treiber und Kerne getrennt, kein LTO. Der Treiber bleibt `-Oz`, der ADL-Code bleibt identisch. Eingaben, Reihenfolge und direkter Funktionsaufruf sind innerhalb einer Testgruppe gleich. Der Treiber summiert die Rückgabewerte unsigned und schreibt das Resultat nach dem Zeitstempel in eine `volatile`-Variable.
-* `getsysvar_time()` vor und nach dem gesamten Blocklauf, Differenz als `uint32_t`. Ein Pilot mit 16 Blöcken wird stets verworfen. Die adaptive Wiederholungszahl zielt auf 270 Ticks. Zu kurze Läufe werden ebenfalls verworfen. Je Zelle zählt **ein zusammenhängender Lauf ≥240 Ticks**. Maximal 65.535 Blöcke; eine abgebrochene bzw. unvollständige Tabelle ist kein Ergebnis. Während des Intervalls gibt es keine Bildschirmausgabe, Tastaturabfrage oder Datenerzeugung durch den Benchmark.
-* Bei `T` Ticks und `B` Blöcken: `p = T / (128 · B)` Ticks pro Aufruf, `1000 · p` Ticks pro 1.000 Aufrufe. Brutto-Beschleunigung `p_ref / p_variante`, unten `p_sdiv / p_variante`. Für eine Schätzung ohne Kontrollkosten erst **jede Zelle einzeln normalisieren**, dann `p_variante − p_empty` derselben Zeile. Nicht die Roh-Ticks voneinander abziehen. Das Leerkontrollprogramm hat selbst Kosten; kleine bzw. negative Differenzen nicht als exakte Kernlaufzeiten interpretieren.
-* Mit **separat kalibriertem** `f` in MOS-Ticks pro Sekunde: `µs/Aufruf = p · 1.000.000 / f`. Für relative Vergleiche auf derselben Maschine ist `f` unnötig. [HANDOVER.md](../HANDOVER.md#empirical-performance-results) dokumentiert aus einem früheren Versuch ca. 120 Ticks/s auf der Console8 in Mode 129. Das ist keine neue Kalibrierung. Insbesondere nicht pauschal 100 Ticks/s oder den Hardwarewert für den Emulator annehmen.
+Driver and kernels are separate translation units without LTO. The driver stays at `-Oz`; assembly, input order and direct calls are fixed. The driver sums results unsigned and stores the checksum in a volatile variable after timing. `getsysvar_time()` brackets the batch loop with unsigned 32-bit subtraction. Discard the 16-batch pilot. Adaptive sizing targets 270 ticks; short trials are discarded. Each valid cell covers one uninterrupted interval ≥240 ticks, at most 65,535 batches, without screen output, input polling or data generation inside it.
 
-**Optionales Auswerteskript** in `optimization/`: pro Foto eine Textdatei mit genau neun Datenzeilen `field`, `mixed`, `xmiss`, `ymiss`, `close`, `seams`, `16`, `24`, `32`. Hinter dem Zeilennamen die sieben Felder `Ticks/BBBBB` wie angezeigt übernehmen, getrennt durch Leerzeichen. Keine Überschriften; mit `#` beginnende Zeilen dürfen Metadaten enthalten. Nur Wiederholungen derselben Datei auf derselben Plattform zusammenführen:
+For T ticks and B batches, `p = T / (128 × B)` ticks per call. Gross speedup is `p_ref / p_variant` (lower table: `p_sdiv / p_variant`). For a net estimate subtract normalized `p_empty` in the same row. The control has costs too; small or negative results are not exact kernel times. With a separately calibrated clock frequency `f`, microseconds per call are `p × 1,000,000 / f`.
+
+Transcribe each photo into a separate file using the [example](results/console8-Oz.txt). Keep nine labeled rows with seven cells each. From `optimization/`:
 
 ```sh
-python3 -B measurements.py oz-1.txt oz-2.txt oz-3.txt > oz.csv
 python3 -B measurements.py --model Oz results/console8-Oz.txt
+python3 -B measurements.py --model Oz run1.txt run2.txt run3.txt
 ```
 
-Das Skript prüft Vollständigkeit, Tick-Untergrenze und Blockzahl. Die vier Spalten ab `ticks_per_1000_min` zeigen Minimum, Median, Maximum und kontrollbereinigten Median in Ticks pro 1.000 Aufrufe. `median_raw_speedup` ist der Median der paarweise berechneten Brutto-Verhältnisse. `--hz` mit kalibriertem Wert ergänzt die Bruttozeit in µs pro Aufruf.
+Only combine repeats of the same image. The script validates row coverage, ticks and batch counts and reports minimum, median, maximum, median net times and gross ratios. Pass `--hz` only with independent calibration.
 
-## Fab Agon Emulator
+## Emulator
 
-Dieselben vier Dateien in das SD-Verzeichnis des **grafischen** Emulators kopieren. Standardtakt, keine unlimitierte CPU, keine Pausen während der Messung. MOS-Befehle, Tasten und Fotos wie oben. Emulatorversion, Host, MOS, VDP und Taktmodus getrennt notieren. Die [Projektreferenz](../HANDOVER.md#environment-and-deployment) ist Fab Agon Emulator 1.3.0-beta1 unter Windows mit MOS 3.2.0 beta1 und VDP 2.16.0. Der lokale CLI-Test mit vereinfachtem VDP prüft nur Start und Selbsttest, keine vergleichbaren Bildschirm- oder Zeitwerte.
+Use the same files in the graphical emulator's SD directory at standard clock, without unlimited CPU or pauses. Record emulator and firmware versions and report separately. The [CLI smoke test](STATUS.md#reproduction) checks startup and self-test, not graphics or speed.

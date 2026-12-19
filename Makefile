@@ -31,7 +31,7 @@ ifneq ($(HIT),adl)
 OBJS := $(filter-out $(OBJDIR)/hit_adl.o,$(OBJS))
 $(OBJDIR)/main.o: CFLAGS += $(HIT_FLAG)
 endif
-$(OBJDIR)/main.o $(OBJDIR)/options.o $(OBJDIR)/benchmark.o: include/options.h include/autopilot.h Makefile
+$(OBJDIR)/main.o $(OBJDIR)/options.o $(OBJDIR)/benchmark.o: include/options.h include/autopilot.h include/version.h Makefile
 $(OBJDIR)/main.o: include/hit.h include/benchmark.h
 $(OBJDIR)/benchmark.o: include/benchmark.h include/textformat.h
 BENCH_OPT := $(lastword $(filter -O%,$(CFLAGS)))
