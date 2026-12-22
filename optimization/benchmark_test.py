@@ -11,6 +11,23 @@ CLOCK = ct.CFUNCTYPE(ct.c_uint32)
 SWAP = b'\x17\x00\xc3'
 
 
+def called(pc, sp):
+    # CEmu may prefetch the next symbol after RET. Check both the ADL
+    # CALL opcode and its 24-bit target at the stacked return address.
+    ret = read(sp)
+    return 4 <= ret < len(ram) and ram[ret-4] == 0xcd and read(ret-3) == pc
+
+
+def check_prefetch():
+    # Replay the two I08 fetches even if subsequent links move play_tick.
+    # load_game clears this scratch RAM before executing the actual image.
+    sp, play = 0xafcea, 0x4464f
+    for ret, target in [(0x43c37, 0x445cd), (0x43c79, play)]:
+        ram[ret-4:ret] = b'\xcd' + word(target)
+        ram[sp:sp+3] = word(ret)
+        assert called(play, sp) == (target == play)
+
+
 def state_hash(addr,ticks,ends):
     # Independent byte ranges from the linked ADL symbols, not hash_bytes().
     data = word(ticks)+word(ends)
@@ -56,7 +73,8 @@ def check(variant, args, ticks, delays=(2,), abort=False, observe=None, image=No
     @HIT
     def tick(sp):
         nonlocal step
-        step += 1
+        if called(addr['play_tick'], sp):
+            step += 1
 
     @HOOK
     def frame(sp, cycles):
@@ -121,7 +139,8 @@ def check_output_failure(budget):
 
     @HIT
     def tick(sp):
-        steps.append(sp)
+        if called(addr['play_tick'], sp):
+            steps.append(sp)
 
     @HOOK
     def frame(sp, cycles):
@@ -133,7 +152,9 @@ def check_output_failure(budget):
 
 
 if __name__ == '__main__':
+    check_prefetch()
     short = check('adl',['agonoids','--benchmark=1'],1)
+    assert list(short[0]) == [1] and short[1] == '8B21A49D'
     assert 'SEED 123    START WAVE 1' in short[3] and 'AUTO FULL/FAST' in short[3]
     assert 'SOUND 0' in short[3] and 'SHORT RUN' in short[3]
     assert 'PROFILE w1 MODIFIED' in short[3]

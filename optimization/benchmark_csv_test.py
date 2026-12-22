@@ -6,7 +6,7 @@ import ctypes as ct
 from itertools import cycle
 import re
 
-from benchmark_test import CLOCK, state_hash
+from benchmark_test import CLOCK, called, state_hash
 from cpu import cpu, ram, read, word
 from game_trace import HIT, HOOK, load_game, run_game
 
@@ -26,7 +26,7 @@ def decode(data):
     return dict(zip(header, row))
 
 
-def capture(args, delays=DELAY, fault=None, abort=None, variant='adl'):
+def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=None):
     addr, _, cmd = load_game(variant)
     calls, packets, writes, console, steps = [], [], [], [], []
     buffers = []
@@ -52,10 +52,7 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl'):
 
     @PROBE
     def probe(pc, sp, cycles):
-        # CEmu also fetches the byte following a RET. Only act on a real
-        # ADL CALL to this entry, never on a speculative fetch.
-        ret = read(sp)
-        if not (4 <= ret < len(ram) and ram[ret-4] == 0xcd and read(ret-3) == pc):
+        if not called(pc, sp):
             return
         name = entries[pc]
         calls.append((name, clocks, len(packets)))
@@ -77,14 +74,18 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl'):
     @CLOCK
     def clock():
         nonlocal clocks, now
-        if clocks % 2:
+        if samples is not None:
+            # Explicit start, polls and submissions, including polls with no frame.
+            now = samples[min(clocks, len(samples)-1)]
+        elif clocks % 2:
             now += next(source)
         clocks += 1
         return now & 0xffffffff
 
     @HIT
     def tick(sp):
-        steps.append(sp)
+        if called(addr['play_tick'], sp):
+            steps.append(sp)
 
     @HOOK
     def frame(sp, cycles):
@@ -103,6 +104,8 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl'):
         for pc in entries:
             watch[pc] = 0
     output = b''.join(console).decode('ascii')
+    if samples is not None:
+        assert clocks == len(samples), (clocks, samples)
     assert all(p == cmd and packet.endswith(b'\x17\0\xc3') for _, p, packet in packets)
     assert not any(name in ('hs_load', 'hs_insert') for name, _, _ in calls)
     # Environment validation can use the token writer before the first tick.
@@ -161,6 +164,33 @@ def references():
         print(wave, digest, len(packets)-1, 'frames, stack on/off', depth, off[4], flush=True)
 
 
+def clock_cases():
+    # Polls at 0,1,1 must not simulate (even when RET prefetches play_tick).
+    # Submit at 3 after polling at 2; that timestamp is not a scheduler poll.
+    # At 41 drop one whole step, keep the odd tick, and owe nothing at 41.
+    offsets = [0, 0, 1, 1, 2, 3, 5, 5, 6, 6, 22, 22, 41, 41, 41, 42, 43]
+    for start in (0xfffffe, 0xfffffffe):
+        samples = [start + dt for dt in offsets]
+        packets, row, *_ = capture(['--benchmark=20'], samples=samples)
+        assert [n for n, _, _ in packets[:-1]] == [1, 2, 3, 11, 19, 20]
+        assert row['ticks'] == '43' and row['frames'] == '6'
+        assert row['ao_dt2'] == row['ao_dt16plus'] == '2'
+
+    # Maximum valid gap plus pending phase. Elapsed time exceeds 24 bits.
+    wrap = 1 << 24
+    packets, row, *_ = capture(['--benchmark=9'], samples=[0, 1, wrap, wrap, wrap+2, wrap+3])
+    assert [n for n, _, _ in packets[:-1]] == [8, 9]
+    assert int(row['ticks']) == wrap+3 and row['window_count'] == '1'
+
+    # Discard both debt and phase on a long gap, but keep the measurement.
+    for gap in (wrap, wrap+19, 2*wrap+2):
+        base = 1 + gap
+        samples = [0, 1, base, base+1, base+2, base+3]
+        packets, row, *_ = capture(['--benchmark=1'], samples=samples)
+        assert len(packets) == 2 and row['end_hash'] == str(0x8B21A49D)
+        assert int(row['ticks']) == base+3 and row['ao_dt16plus'] == '1'
+
+
 def edge_cases():
     one = capture(['--benchmark=1'])
     r = one[1]
@@ -208,6 +238,7 @@ def edge_cases():
 
 
 if __name__ == '__main__':
+    clock_cases()
     edge_cases()
     references()
     print('PASS: benchmark CSV, request snapshot, SD boundaries, errors and identical submissions')

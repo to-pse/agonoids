@@ -3,6 +3,7 @@
  */
 
 #include <stdint.h>
+#include <agonvec/clock.h>
 #include "../include/options.h"
 #ifdef AGONOIDS_DEVELOPMENT
 #include "../include/benchmark.h"
@@ -337,6 +338,27 @@ static unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
  p=center(p,320,12,1,"UP/DOWN: LETTER  LEFT/RIGHT: POSITION");p=center(p,365,20,2,"FIRE / SPACE: NEXT / SAVE");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"AUTO SAVE IN ");text_uint(&tf,(unsigned long)((INITIALS_TIMEOUT-initials_idle+59)/60),2,' ');text_add(&tf," SEC");}p=center(p,425,12,1,line);}
  *p++=23;*p++=0;*p++=0xc3;return p-cmd;}
 
+/* Keep the full sample only to detect gaps outside the modular clock's
+ * range. The clock owns step grouping, phase and the catch-up limit. */
+typedef struct { av_clock sim; uint32_t previous; } GameClock;
+
+static uint32_t start_clock(GameClock *clock){
+ uint32_t now=getsysvar_time();
+ clock->previous=now;
+ av_clock_init(&clock->sim,(av_tick)now,2,8);
+ return now;
+}
+
+static uint8_t due_steps(GameClock *clock){
+ uint32_t now=getsysvar_time(),gap=now-clock->previous;
+ clock->previous=now;
+ if(gap>AV_TICK_MAX){
+  av_clock_reset(&clock->sim,(av_tick)now);
+  return 0;
+ }
+ return av_clock_advance(&clock->sim,(av_tick)now);
+}
+
 #ifdef AGONOIDS_DEVELOPMENT
 /* Benchmark 01: FNV-1a of the Stage 1 little-endian wire format.
  * Explicit widths, including signed values modulo 2^(8*n); no struct bytes. */
@@ -379,15 +401,13 @@ static size_t run_benchmark(Benchmark *b){
  if(!av_benchmark_run_init(&b->run,&benchmark_config)){b->status=BENCH_SETUP;return 0;}
  start_game(true);
  fence();
- uint32_t last=getsysvar_time();
- b->start=b->last=b->window_start=last;
+ GameClock clock;
+ b->start=b->last=b->window_start=start_clock(&clock);
  while(av_benchmark_can_step(&b->run)){
   if(vdp_getKeyCode()==27){av_benchmark_abort(&b->run);break;}
-  uint32_t ticks=(getsysvar_time()-last)/2;
-  if(!ticks)continue;
-  last+=ticks*2;
-  if(ticks>8)ticks=8;
-  for(unsigned count=(unsigned)ticks;count&&av_benchmark_can_step(&b->run);--count){
+  uint8_t steps=due_steps(&clock);
+  if(!steps)continue;
+  for(;steps&&av_benchmark_can_step(&b->run);--steps){
    if(over)start_game(true); /* no menu or idle ticks between rounds */
    play_tick(0);
    if(over)++b->game_overs;
@@ -415,17 +435,17 @@ static void run_interactive(void){
  auto_key_down=(vdp_getKeyMap(8)&2)!=0;timing_key_down=(vdp_getKeyMap(4)&8)!=0;diag_key_down=(vdp_getKeyMap(6)&4)!=0;
  if(startup_config.auto_mode!=AUTO_OFF)start_game(true);else enter(TITLE);
  fence();
- uint32_t last=getsysvar_time(),report=last;unsigned frames=0,fps10=0;
+ GameClock clock;
+ uint32_t report=start_clock(&clock);unsigned frames=0,fps10=0;
  while(vdp_getKeyCode()!=27){
-  uint32_t now=getsysvar_time(),ticks=(now-last)/2;
-  if(!ticks)continue;
-  last+=ticks*2;if(ticks>8)ticks=8;
-  while(ticks--)arcade_tick(getJoystickButtons());
+  uint8_t steps=due_steps(&clock);
+  if(!steps)continue;
+  while(steps--)arcade_tick(getJoystickButtons());
   if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}
   unsigned n=(screen==PLAY||screen==GAMEOVER)?render():menu_render();
   mos_puts((const char*)cmd,n,0);
   if(options.diagnostics&&screen==PLAY){
-   frames++;now=getsysvar_time();
+   frames++;uint32_t now=getsysvar_time();
    if(now-report>=120){fps10=(unsigned)((uint32_t)frames*1200/(now-report));diag_report(fps10);frames=0;report=now;}
   }else if(options.diagnostics){frames=0;report=getsysvar_time();}
  }

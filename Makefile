@@ -39,7 +39,7 @@ endif
 
 AGONVEC_DIR ?= ../agonvec
 # cli selects decimal, also used directly by options and highscores.
-override AGONVEC_MODULES := cli config mos_env
+override AGONVEC_MODULES := cli clock config mos_env
 ifeq ($(BUILD),development)
 override AGONVEC_MODULES += benchmark_csv
 endif
@@ -87,6 +87,7 @@ $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.asm
 
 $(OBJDIR)/main.o: private CFLAGS += $(HIT_FLAG)
 $(OBJDIR)/main.o: include/hit.h
+$(OBJDIR)/main.o $(OBJDIR)/agonvec/clock.o: $(AV_HEADERS)/clock.h
 $(OPTIONS_OBJS): include/options.h include/autopilot.h include/version.h
 ifeq ($(BUILD),development)
 CFLAGS += -DAGONOIDS_DEVELOPMENT
