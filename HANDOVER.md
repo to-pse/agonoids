@@ -21,7 +21,7 @@ Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0
 ## Environment and deployment
 - Reference build environment: aarch64 Linux (Debian 13.8), Git.
 - agondev 0.23 and ez80-none-elf-clang 15.0.7. Makefile includes `$(shell agondev-config --makefile)`, argument processing and exit handler enabled.
-- [Build profiles and dependencies](README.md#build-and-play): `make` produces `bin/agonoids.bin`; `make BUILD=development` produces `bin-development/agonoids.bin`. `BUILD` selects the matching AGONVEC `CONFIG` (only `decimal`). Both profiles build their own AGONRUNTIME-ADDON. Reference MOS load address 0x040000, stack top 0x0B0000; verify against the linker map.
+- [Build profiles and dependencies](README.md#build-and-play): `make` produces `bin/agonoids.bin`; `make BUILD=development` produces `bin-development/agonoids.bin`. `BUILD` selects the matching AGONVEC `CONFIG` (`cli` brings in `decimal`). Both profiles build their own AGONRUNTIME-ADDON. Reference MOS load address 0x040000, stack top 0x0B0000; verify against the linker map.
 - Copy the binary to the root of a mounted Console8 SD card and safely eject it. From BASIC use `*BYE`, then MOS `LOAD /agonoids.bin` and `RUN`. Escape exits.
 - Reference hardware: MOS 3.0.2 Arthur, VDP 2.16.0 Bistromathics, flash utility 1.10, BBC BASIC V native 24-bit 1.0RC2. Atari-compatible joysticks. Reference video path: OSSC 1.8 firmware 1.12a, AV3 RGBHV to HDMI.
 - Reference emulator: Fab Agon Emulator 1.3.0-beta1 on Windows, VDP 2.16.0, MOS 3.2.0 beta1. Copy the binary to its SD-card directory. Timing differs from hardware.

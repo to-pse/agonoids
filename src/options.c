@@ -4,24 +4,121 @@
 
 #include "../include/options.h"
 #include "../include/version.h"
+#include <agonvec/cli.h>
+#include <agonvec/decimal.h>
 #include <stdio.h>
 #include <string.h>
+
 GameOptions options={false,true,true,true,false,true,true,1,3,12345,AUTO_OFF,AUTO_RELAXED};
 #ifdef AGONOIDS_DEVELOPMENT
 unsigned benchmark_ticks;
 #endif
-static int number(const char *s,unsigned long max,unsigned long *out){unsigned long n=0;if(!*s)return 0;while(*s){unsigned d=(unsigned)(*s++-'0');if(d>9||n>(max-d)/10)return 0;n=n*10+d;}if(!n||n>max)return 0;*out=n;return 1;}
-int options_parse(int argc,char **argv){
+
+typedef struct {
+ GameOptions game;
+ bool practice;
 #ifdef AGONOIDS_DEVELOPMENT
- /* Apply benchmark defaults before explicit options, regardless of order. */
+ unsigned ticks;
+#endif
+} ParsedOptions;
+
+#define FLAG(handler,field,enabled) \
+ static av_cli_status handler(av_cli_args *args,void *ctx,const char *value){ \
+  (void)args; (void)value; \
+  ((ParsedOptions *)ctx)->game.field=enabled; \
+  return AV_CLI_OK; \
+ }
+#define SWITCH(field) FLAG(enable_##field,field,true) FLAG(disable_##field,field,false)
+SWITCH(diagnostics)
+SWITCH(damping)
+SWITCH(sound)
+SWITCH(ufo)
+SWITCH(hyperspace)
+SWITCH(highscore)
+#undef SWITCH
+#undef FLAG
+
+static av_cli_status auto_mode(av_cli_args *args,void *ctx,const char *value){
+ (void)args;
+ ParsedOptions *p=ctx;
+ if(!strcmp(value,"off"))p->game.auto_mode=AUTO_OFF;
+ else if(!strcmp(value,"evade"))p->game.auto_mode=AUTO_EVADE;
+ else if(!strcmp(value,"fire"))p->game.auto_mode=AUTO_FIRE;
+ else if(!strcmp(value,"full"))p->game.auto_mode=AUTO_FULL;
+ else return AV_CLI_INVALID;
+ return AV_CLI_OK;
+}
+
+static av_cli_status auto_timing(av_cli_args *args,void *ctx,const char *value){
+ (void)args;
+ ParsedOptions *p=ctx;
+ if(!strcmp(value,"fast"))p->game.auto_timing=AUTO_FAST;
+ else if(!strcmp(value,"relaxed"))p->game.auto_timing=AUTO_RELAXED;
+ else if(!strcmp(value,"slow"))p->game.auto_timing=AUTO_SLOW;
+ else return AV_CLI_INVALID;
+ return AV_CLI_OK;
+}
+
+static av_cli_status practice_number(ParsedOptions *p,const char *value,unsigned max,unsigned *out){
+ uint32_t n;
+ if(!av_decimal_u32(value,strlen(value),1,max,&n))return AV_CLI_INVALID;
+ *out=(unsigned)n;
+ p->practice=true;
+ return AV_CLI_OK;
+}
+
+static av_cli_status start_wave(av_cli_args *args,void *ctx,const char *value){
+ (void)args;
+ ParsedOptions *p=ctx;
+ return practice_number(p,value,999,&p->game.start_wave);
+}
+
+static av_cli_status lives(av_cli_args *args,void *ctx,const char *value){
+ (void)args;
+ ParsedOptions *p=ctx;
+ return practice_number(p,value,99,&p->game.lives);
+}
+
+#ifdef AGONOIDS_DEVELOPMENT
+static av_cli_status benchmark(av_cli_args *args,void *ctx,const char *value){
+ (void)args;
+ ParsedOptions *p=ctx;
+ return practice_number(p,value,1000000,&p->ticks);
+}
+#endif
+
+/* Keep the game's grouped help and exact MOS output below. */
+#define FLAGS(name,field) \
+ &(const av_cli_option){name,NULL,"",enable_##field}, \
+ &(const av_cli_option){"no-" name,NULL,"",disable_##field}
+static const av_cli_option *const descriptors[]={
+ &av_cli_help, &av_cli_version, &av_cli_seed,
+ FLAGS("diag",diagnostics), FLAGS("damping",damping), FLAGS("sound",sound),
+ FLAGS("ufo",ufo), FLAGS("hyperspace",hyperspace), FLAGS("highscore",highscore),
+ &(const av_cli_option){"auto","off|evade|fire|full","",auto_mode},
+ &(const av_cli_option){"auto-timing","fast|relaxed|slow","",auto_timing},
+ &(const av_cli_option){"start-wave","N","1..999",start_wave},
+ &(const av_cli_option){"lives","N","1..99",lives},
+#ifdef AGONOIDS_DEVELOPMENT
+ &(const av_cli_option){"benchmark","N","1..1000000",benchmark},
+#endif
+ NULL
+};
+#undef FLAGS
+
+int options_parse(int argc,char **argv){
+ ParsedOptions parsed={.game=options};
+#ifdef AGONOIDS_DEVELOPMENT
+ /* Select defaults only. The descriptor validates every budget in order. */
  for(int i=1;i<argc;i++)if(!strncmp(argv[i],"--benchmark=",12)){
-  options.seed=123;options.seed_set=true;
-  options.auto_mode=AUTO_FULL;options.auto_timing=AUTO_FAST;options.sound=false;
+  parsed.game.seed=123;parsed.game.seed_set=true;
+  parsed.game.auto_mode=AUTO_FULL;parsed.game.auto_timing=AUTO_FAST;parsed.game.sound=false;
   break;
  }
 #endif
- bool practice=false;for(unsigned i=1;i<(unsigned)argc;i++){const char *a=argv[i];unsigned long n;
- if(!strcmp(a,"--help")){
+ av_cli_args args;
+ av_cli_status status=av_cli_parse(&args,argc,argv,descriptors,&parsed);
+ if(status==AV_CLI_HELP){
   puts("AGONOIDS " AGONOIDS_VERSION "\nUsage: agonoids [options]\n--help / --version\n"
        "--[no-]diag       [off]\n--[no-]damping    [on]\n--[no-]sound      [on]\n"
        "--[no-]ufo        [on]\n--[no-]hyperspace [on]\n--[no-]highscore  [on]\n"
@@ -36,26 +133,20 @@ int options_parse(int argc,char **argv){
   );
   return 1;
  }
- if(!strcmp(a,"--version")){puts("AGONOIDS " AGONOIDS_VERSION);return 1;}
-#define FLAG(name,field) if(!strcmp(a,"--" name)){options.field=true;continue;}if(!strcmp(a,"--no-" name)){options.field=false;continue;}
- FLAG("hyperspace",hyperspace) FLAG("ufo",ufo) FLAG("diag",diagnostics) FLAG("damping",damping) FLAG("sound",sound) FLAG("highscore",highscore)
-#undef FLAG
- if(!strcmp(a,"--auto-timing=fast")){options.auto_timing=AUTO_FAST;continue;}
- if(!strcmp(a,"--auto-timing=relaxed")){options.auto_timing=AUTO_RELAXED;continue;}
- if(!strcmp(a,"--auto-timing=slow")){options.auto_timing=AUTO_SLOW;continue;}
- if(!strcmp(a,"--auto=off")){options.auto_mode=AUTO_OFF;continue;}
- if(!strcmp(a,"--auto=evade")){options.auto_mode=AUTO_EVADE;continue;}
- if(!strcmp(a,"--auto=full")){options.auto_mode=AUTO_FULL;continue;}
- if(!strcmp(a,"--auto=fire")){options.auto_mode=AUTO_FIRE;continue;}
- if(!strncmp(a,"--seed=",7)&&number(a+7,65535,&n)){options.seed=(uint16_t)n;options.seed_set=true;practice=true;continue;}
- if(!strncmp(a,"--start-wave=",13)&&number(a+13,999,&n)){options.start_wave=(unsigned)n;practice=true;continue;}
- if(!strncmp(a,"--lives=",8)&&number(a+8,99,&n)){options.lives=(unsigned)n;practice=true;continue;}
+ if(status==AV_CLI_VERSION){puts("AGONOIDS " AGONOIDS_VERSION);return 1;}
+ if(status!=AV_CLI_OK){
+  fputs("Invalid option: ",stdout);puts(argv[args.error_index]);puts("Use --help");
+  return -1;
+ }
+ if(args.seed){
+  parsed.game.seed=args.seed;
+  parsed.game.seed_set=true;
+ }
+ if(args.seed||parsed.practice)parsed.game.highscore=false;
 #ifdef AGONOIDS_DEVELOPMENT
- if(!strncmp(a,"--benchmark=",12)&&number(a+12,1000000UL,&n)){benchmark_ticks=(unsigned)n;practice=true;continue;}
+ if(parsed.ticks)parsed.game.diagnostics=false;
+ benchmark_ticks=parsed.ticks;
 #endif
- fputs("Invalid option: ",stdout);puts(a);puts("Use --help");return -1;
- }if(practice)options.highscore=false;
-#ifdef AGONOIDS_DEVELOPMENT
- if(benchmark_ticks)options.diagnostics=false;
-#endif
- return 0;}
+ options=parsed.game;
+ return 0;
+}

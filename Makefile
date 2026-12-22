@@ -38,7 +38,8 @@ override BINDIR := bin$(PROFILE_SUFFIX)
 endif
 
 AGONVEC_DIR ?= ../agonvec
-override AGONVEC_MODULES := decimal
+# cli selects decimal, also used directly by options and highscores.
+override AGONVEC_MODULES := cli
 include $(AGONVEC_DIR)/mk/agonvec.mk
 AGONVEC_OBJS := $(patsubst $(AGONVEC_ROOT)/src/%.c,$(OBJDIR)/agonvec/%.o,$(AGONVEC_SOURCES))
 
@@ -58,8 +59,10 @@ include $(shell agondev-config --makefile)
 include $(AGONRUNTIME_ADDON_DIR)/runtime.mk
 
 $(OBJS): Makefile
-$(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
-$(OBJDIR)/highscore.o $(AGONVEC_OBJS): $(AGONVEC_ROOT)/include/agonvec/decimal.h
+$(OBJDIR)/options.o $(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
+$(OBJDIR)/options.o $(OBJDIR)/highscore.o $(AGONVEC_OBJS): $(AGONVEC_ROOT)/include/agonvec/decimal.h
+$(OBJDIR)/options.o $(OBJDIR)/agonvec/cli.o: $(addprefix $(AGONVEC_ROOT)/include/agonvec/,cli.h config.h env.h)
+$(OBJDIR)/agonvec/cli.o: $(AGONVEC_ROOT)/include/agonvec/version.h
 $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.c
 	@mkdir -p $(dir $@)
 	$(V)$(CC) $(CFLAGS) $< -c -o $@
