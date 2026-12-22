@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "lab.h"
-#include "../include/textformat.h"
+#include <textformat.h>
 #include <agon/mos.h>
 #include <agon/vdp.h>
 #include <stdio.h>

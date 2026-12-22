@@ -3,7 +3,7 @@
  */
 #include "../include/benchmark.h"
 #include "../include/options.h"
-#include "../include/textformat.h"
+#include <textformat.h>
 #include "../include/version.h"
 
 /* At most one frame per simulation tick (CLI limit 1,000,000).

@@ -8,7 +8,7 @@
 #include "../include/hit.h"
 #include "../include/version.h"
 #include "../include/vectorfont.h"
-#include "../include/textformat.h"
+#include <textformat.h>
 #include "../include/geometry_tables.h"
 #include <string.h>
 #include "../include/highscore.h"

@@ -1,7 +1,7 @@
 /* Copyright (C) 2026 Tobias Erichsen
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "../include/textformat.h"
+#include <textformat.h>
 #include <assert.h>
 #include <string.h>
 int main(void) {

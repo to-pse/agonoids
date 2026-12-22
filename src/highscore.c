@@ -6,7 +6,7 @@
 #include <agonvec/decimal.h>
 #include "../include/highscore.h"
 #include <stdio.h>
-#include "../include/textformat.h"
+#include <textformat.h>
 #include <string.h>
 Highscore highscores[HS_COUNT];
 const char initials_charset[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-!?*&";

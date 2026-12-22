@@ -29,16 +29,23 @@ build bin:
 build/vectors.inc: vectors.py | build
 	python3 -B $<
 
+# HIT LAB reproduces the tracked SDK images with the original 0.2.1 helpers.
+LAB_REF := f522c6742967d1fc2c72f6b68aa1135d8471c6b7
+LAB_HELPERS := src/setflag.asm src/textformat.c include/textformat.h
+$(addprefix build/$(LAB_REF)/,$(LAB_HELPERS)) &: | build
+	mkdir -p build/$(LAB_REF)
+	git -C .. archive $(LAB_REF) $(LAB_HELPERS) | tar -x -C build/$(LAB_REF)
+
 build/lab.o: lab.c build/vectors.inc $(HEADERS)
 	$(CCEZ) $(FLAGS) -Oz -Wa,-march=ez80+full -c $< -o $@
-build/textformat.o: ../src/textformat.c ../include/textformat.h | build
+build/textformat.o: build/$(LAB_REF)/src/textformat.c build/$(LAB_REF)/include/textformat.h | build
 	$(CCEZ) $(FLAGS) -Oz -Wa,-march=ez80+full -c $< -o $@
-build/setflag.o: ../src/setflag.asm | build
+build/setflag.o: build/$(LAB_REF)/src/setflag.asm | build
 	$(TOOL)as -march=ez80+full $< -o $@
 build/hit_adl.o: hit_adl.asm ../src/hit_adl.asm | build
 	$(TOOL)as -march=ez80+full $< -o $@
-build/main-%.o: main.c $(HEADERS) ../include/textformat.h | build
-	$(CCEZ) $(FLAGS) -Oz -DOPT='"-$*"' -Wa,-march=ez80+full -c $< -o $@
+build/main-%.o: main.c $(HEADERS) build/$(LAB_REF)/include/textformat.h | build
+	$(CCEZ) $(FLAGS) -Ibuild/$(LAB_REF)/include -Oz -DOPT='"-$*"' -Wa,-march=ez80+full -c $< -o $@
 build/hit-%.o: hit.c $(HEADERS) | build
 	$(CCEZ) $(FLAGS) -$* -Wa,-march=ez80+full -c $< -o $@
 build/probes-%.o: probes.c probes.h | build

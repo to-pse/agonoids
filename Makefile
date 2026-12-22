@@ -21,10 +21,12 @@ override OBJDIR := obj/$(HIT)
 endif
 endif
 
+AGONRUNTIME_ADDON_DIR ?= ../agonruntime-addon
 include $(shell agondev-config --makefile)
+include $(AGONRUNTIME_ADDON_DIR)/runtime.mk
 
 # Preserve the baseline link order across filesystems (AgonDev uses find).
-LINK_ORDER := $(addprefix $(OBJDIR)/,setflag.o hit_adl.o autopilot.o textformat.o \
+LINK_ORDER := $(addprefix $(OBJDIR)/,hit_adl.o autopilot.o \
               options.o main.o sound.o highscore.o vectorfont.o)
 OBJS := $(filter $(OBJS),$(LINK_ORDER)) $(sort $(filter-out $(LINK_ORDER),$(OBJS)))
 ifneq ($(HIT),adl)
@@ -39,6 +41,7 @@ include $(AGONVEC_DIR)/mk/agonvec.mk
 AGONVEC_OBJS := $(patsubst $(AGONVEC_ROOT)/src/%.c,$(OBJDIR)/agonvec/%.o,$(AGONVEC_SOURCES))
 OBJS += $(AGONVEC_OBJS)
 $(LINKBINARY): $(AGONVEC_OBJS)
+$(AGONVEC_OBJS): $(RT_HEADERS)
 $(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
 $(OBJDIR)/highscore.o $(AGONVEC_OBJS): $(AGONVEC_ROOT)/include/agonvec/decimal.h
 $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.c
@@ -47,7 +50,7 @@ $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.c
 
 $(OBJDIR)/main.o $(OBJDIR)/options.o $(OBJDIR)/benchmark.o: include/options.h include/autopilot.h include/version.h Makefile
 $(OBJDIR)/main.o: include/hit.h include/benchmark.h
-$(OBJDIR)/benchmark.o: include/benchmark.h include/textformat.h
+$(OBJDIR)/benchmark.o: include/benchmark.h
 BENCH_OPT := $(lastword $(filter -O%,$(CFLAGS)))
 $(OBJDIR)/benchmark.o: override CFLAGS += -DBENCH_OPT=\"$(BENCH_OPT)\"
 
