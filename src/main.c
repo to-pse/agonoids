@@ -4,7 +4,9 @@
 
 #include <stdint.h>
 #include "../include/options.h"
+#ifdef AGONOIDS_DEVELOPMENT
 #include "../include/benchmark.h"
+#endif
 #include "../include/hit.h"
 #include "../include/version.h"
 #include "../include/vectorfont.h"
@@ -331,6 +333,7 @@ static unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
  p=center(p,320,12,1,"UP/DOWN: LETTER  LEFT/RIGHT: POSITION");p=center(p,365,20,2,"FIRE / SPACE: NEXT / SAVE");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"AUTO SAVE IN ");text_uint(&tf,(unsigned long)((INITIALS_TIMEOUT-initials_idle+59)/60),2,' ');text_add(&tf," SEC");}p=center(p,425,12,1,line);}
  *p++=23;*p++=0;*p++=0xc3;return p-cmd;}
 
+#ifdef AGONOIDS_DEVELOPMENT
 /* Benchmark 01: FNV-1a of the Stage 1 little-endian wire format.
  * Explicit widths, including signed values modulo 2^(8*n); no struct bytes. */
 static uint32_t hash_value(uint32_t hash,uint32_t value,unsigned n){
@@ -391,6 +394,7 @@ static size_t run_benchmark(void){
  }
  return benchmark_report(&b,HIT_NAME,state_hash(&b),cmd,sizeof cmd);
 }
+#endif
 
 static void run_interactive(void){
  hs_load();
@@ -425,13 +429,19 @@ int main(int argc,char **argv){
   sound_init();vdp_audio_enable_channel(4);vdp_audio_enable_channel(5);vdp_audio_enable_channel(6);
   vdp_audio_set_waveform(6,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(4,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(5,VDP_AUDIO_WAVEFORM_SQUARE);
  }
+#ifdef AGONOIDS_DEVELOPMENT
  size_t report=0;
- if(benchmark_ticks)report=run_benchmark();else run_interactive();
+ if(benchmark_ticks)report=run_benchmark();
+ else
+#endif
+  run_interactive();
  if(options.sound){ufo_audio_stop();sound_shutdown();vdp_audio_disable_channel(4);vdp_audio_disable_channel(5);vdp_audio_disable_channel(6);}
+#ifdef AGONOIDS_DEVELOPMENT
  if(report){
   mos_puts((const char*)cmd,report,0);
   while(vdp_getKeyCode()!=27){}
  }
+#endif
  fence();
  for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);
  for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);

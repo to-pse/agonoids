@@ -4,14 +4,15 @@ The project includes host-side C tests for autopilot and text formatting, and a 
 
 Collision: `make -C optimization test` runs the host sweep. `make -C optimization cpu trace CEMU=/path/to/CEmu/core` verifies the linked eZ80 kernels and compares seeded game states and rendering commands across all three implementations. See [build, runtime review and hardware A/B procedure](../optimization/GAME.md).
 
-Benchmark: `make -C optimization benchmark-test CEMU=/path/to/CEmu/core` checks both 3,600-tick scenarios, catch-up, clock wrap, ESC, game over, the final state hash, frame submissions and the result page. On hardware follow the [benchmark protocol](../optimization/BENCHMARK.md).
+Benchmark: `make -C optimization benchmark-test CEMU=/path/to/CEmu/core` builds Development for REF, ADL and COMBO and checks both 3,600-tick scenarios, catch-up, clock wrap, ESC, game over, the final state hash, frame submissions and the result page. On hardware follow the [benchmark protocol](../optimization/BENCHMARK.md).
 
 Physics: `make -C optimization physics-test CEMU=/path/to/CEmu/core` compares [BASE and NATIVE24](../optimization/NATIVE24.md) at every tick and tests wrapping, damping, UFO motion and targeting. The build needs local commits `fd6c816` and `66e08e1`.
 
-Renderer: `make -C optimization renderer-test CEMU=/path/to/CEmu/core` compares [Stage 2 and the working tree](../optimization/RENDERER.md) at every tick, tests signed Q8 and HUD boundaries, and profiles the linked renderer. The build needs `66e08e1` and `6b7fb32`.
+Renderer: run `make -C optimization renderer-test CEMU=/path/to/CEmu/core` in the frozen SDK checkout `f522c674`. Its [Stage 2/3 comparison](../optimization/RENDERER.md) requires the original binary and SDK maps, plus commits `66e08e1` and `6b7fb32`.
 
 ## Manual smoke tests
 
+- Build `make`, `make BUILD=development`, then `make BUILD=release` without cleaning. Run each profile's `agonoids.bin` separately. Check `--version` and `--help`; only Development should list and run `--benchmark=3600`. Release should report an invalid option and return to MOS.
 - Build and launch; verify title version, both joystick ports and highscore screen.
 - Check rotation, thrust, fire, hyperspace, death and game over. Verify title credits, vector text alignment and reserve-life icons.
 - Check UFO aim spread, asteroid fragmentation by UFO collisions and enemy shots, and no score award for enemy-caused destruction.

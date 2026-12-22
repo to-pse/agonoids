@@ -1,5 +1,7 @@
 /bin/
 /obj/
+/bin-development/
+/obj-development/
 *.his
 *.his.*
 

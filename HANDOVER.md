@@ -2,7 +2,7 @@
 
 ## Resume here
 
-The standard build includes Stages 1–3 and the vector-font corrections. It shows **0.2.1** on the title screen, benchmark page, `--help` and `--version`. The Console8 measurements below use the archived development builds labeled **0.2.0**, before the punctuation and version changes. Read the [results](optimization/STATUS.md) and [follow-up](optimization/NEXT.md) before changing the baseline.
+Both profiles include Stages 1–3 and the vector-font corrections. They show **0.2.1** on the title screen, `--help` and `--version`. Only Development includes the benchmark. The Console8 measurements below use the archived development builds labeled **0.2.0**, before the punctuation and version changes. Read the [results](optimization/STATUS.md) and [follow-up](optimization/NEXT.md) before changing the baseline.
 
 | Source snapshot | Commit | Console8 AVG display W1 / W10 |
 |---|---|---|
@@ -21,7 +21,7 @@ Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0
 ## Environment and deployment
 - Reference build environment: aarch64 Linux (Debian 13.8), Git.
 - agondev 0.23 and ez80-none-elf-clang 15.0.7. Makefile includes `$(shell agondev-config --makefile)`, argument processing and exit handler enabled.
-- `make` produces `bin/agonoids.bin`. Reference MOS load address 0x040000, stack top 0x0B0000; verify against the linker map.
+- [Build profiles and dependencies](README.md#build-and-play): `make` produces `bin/agonoids.bin`; `make BUILD=development` produces `bin-development/agonoids.bin`. `BUILD` selects the matching AGONVEC `CONFIG` (only `decimal`). Both profiles build their own AGONRUNTIME-ADDON. Reference MOS load address 0x040000, stack top 0x0B0000; verify against the linker map.
 - Copy the binary to the root of a mounted Console8 SD card and safely eject it. From BASIC use `*BYE`, then MOS `LOAD /agonoids.bin` and `RUN`. Escape exits.
 - Reference hardware: MOS 3.0.2 Arthur, VDP 2.16.0 Bistromathics, flash utility 1.10, BBC BASIC V native 24-bit 1.0RC2. Atari-compatible joysticks. Reference video path: OSSC 1.8 firmware 1.12a, AV3 RGBHV to HDMI.
 - Reference emulator: Fab Agon Emulator 1.3.0-beta1 on Windows, VDP 2.16.0, MOS 3.2.0 beta1. Copy the binary to its SD-card directory. Timing differs from hardware.
@@ -80,19 +80,26 @@ These are synthetic loads, not game object limits. Emulator results not a substi
 
 ## Validation
 
-From the project root, use AgonDev 0.23 (`-Oz`), GCC with ASan/UBSan, Python 3, full local history, the pinned [CEmu core](optimization/STATUS.md#reproduction) and AgonDev sources at `../agondev-license-review` or `AGONDEV_SOURCE` (absolute path). Set `CEMU` to the absolute `core` directory. Run:
+From the project root, use AgonDev 0.23 (`-Oz`), GCC with ASan/UBSan, Python 3, full local history, the pinned [CEmu core](optimization/STATUS.md#reproduction) and AgonDev sources at `../agondev-license-review` or `AGONDEV_SOURCE` (absolute path). Set `CEMU` to the absolute `core` directory. The working-tree comparison targets select Development independently of the default profile. Run:
 
 ```sh
 make
+make BUILD=development
 make HIT=ref
 make HIT=combo
 python3 scripts/generate_geometry.py --check
-make -C optimization -j4 all test cpu trace benchmark-test physics-test renderer-test CEMU="$CEMU"
+make -C optimization -j4 all test cpu trace benchmark-test physics-test CEMU="$CEMU"
 cc -std=c11 -O2 tests/autopilot-test.c src/autopilot.c -o optimization/build/autopilot-test
 optimization/build/autopilot-test
-cc -std=c11 -O2 tests/textformat-test.c src/textformat.c -o optimization/build/textformat-test
+cc -std=c11 -O2 -idirafter ../agonruntime-addon/include tests/textformat-test.c ../agonruntime-addon/src/textformat.c -o optimization/build/textformat-test
 optimization/build/textformat-test
 ./tests/setflag/build.sh
+```
+
+For the historical SDK binary and map checks, use a separate checkout of `f522c674` with its standard, REF and COMBO binaries:
+
+```sh
+make -C optimization -j4 renderer-test CEMU="$CEMU"
 python3 -B optimization/audit.py bin/agonoids.map bin/ago-ref.map bin/ago-combo.map optimization/build/rbase/agonoids.map
 cmp bin/agonoids.bin optimization/build/render.bin
 ```

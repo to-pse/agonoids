@@ -2,9 +2,9 @@
 
 [Overview](STATUS.md) · [Live diagnostics](GAME.md) · [Stage 2](NATIVE24.md) · [Stage 3](RENDERER.md)
 
-## Run the release
+## Run the development build
 
-Copy `agonoids.bin` to the SD root. Exit BASIC with `*BYE`. At MOS, load the game and run one scenario. Reload before the next test.
+Run `make BUILD=development` at the project root and copy `bin-development/agonoids.bin` to the SD root. Exit BASIC with `*BYE`. At MOS, load the game and run one scenario. Reload before the next test.
 
 ```text
 LOAD /agonoids.bin

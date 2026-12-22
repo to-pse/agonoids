@@ -18,7 +18,16 @@ Download `agonoids-0.2.1.zip` and its `.sha256` file from [GitHub Releases](http
 
 ## Build and play
 
-Build with agondev 0.23: `make`. Copy `bin/agonoids.bin` to SD; load and run from MOS. Left/right rotate, up thrust, fire shoots, down hyperspace. Escape exits. Fire on either joystick selects that port; arrow keys and Space also support keyboard-only play. Space starts the game and confirms highscore initials. See `--help` for options and `--diag` for optional raster diagnostics.
+Use agondev 0.23 with sibling checkouts `../agonvec` and `../agonruntime-addon` (override with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`).
+
+| Build | Binary | Objects | Benchmark |
+|---|---|---|---|
+| `make` or `make BUILD=release` | `bin/agonoids.bin` | `obj/` | No |
+| `make BUILD=development` | `bin-development/agonoids.bin` | `obj-development/` | Yes |
+
+Maps are beside the binaries. Switch profiles without cleaning. `make clean` and `make BUILD=development clean` remove the respective output trees. Clean both after changing toolchain or library revisions.
+
+Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, fire shoots, down hyperspace. Escape exits. Fire on either joystick selects that port; arrow keys and Space also support keyboard-only play. Space starts the game and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
 
 ## Features
 
@@ -52,7 +61,7 @@ A non-OFF startup mode skips the title and restarts automatically after the two-
 
 ## Fixed-tick benchmark
 
-After `LOAD /agonoids.bin`, choose one MOS command:
+Use `bin-development/agonoids.bin` for this test. Release rejects `--benchmark=N`. After `LOAD /agonoids.bin`, choose one MOS command:
 
 | Scenario | Command | Expected state hash |
 |---|---|---|
@@ -67,7 +76,7 @@ See the [performance summary](optimization/STATUS.md) for all three stages and t
 
 Version 0.2.1 speeds up collisions, physics and drawing, adds repeatable benchmarks and centers punctuation in the vector font. In the wave-10 Console8 runs the original C reference with the benchmark submitted 32.48 frames/s; the final optimization stage submitted 37.25. Intervals of at least eight MOS ticks fell from 87 to 29. These are individual runs, not a direct test of the 0.2.0 release or a measurement of monitor refresh.
 
-The standard `make` build uses AgonDev 0.23 `-Oz`, ADL collisions, native 24-bit physics intermediates and the optimized renderer. `make HIT=ref` and `make HIT=combo` build C collision variants for comparison only.
+Both profiles use AgonDev 0.23 `-Oz`, ADL collisions, native 24-bit physics intermediates and the optimized renderer. Add `HIT=ref` or `HIT=combo` to either build for the C collision variants `ago-ref.bin` and `ago-combo.bin`.
 
 See [HANDOVER.md](HANDOVER.md) for architecture, hardware, empirical benchmarks and next steps, [benchmarks](benchmarks/README.md) for reproducible experiments and [manual tests](tests/README.md) for regression checks.
 

@@ -73,7 +73,7 @@ build-cpu: | build
 	$(CC) -std=gnu11 -O3 -fPIC -shared -I"$(CEMU)" cpu_adapter.c "$(CEMU)/cpu.c" "$(CEMU)/registers.c" -o build/cpu.so
 
 game-ref game-adl game-combo: game-%: check-env | build
-	$(MAKE) -C .. HIT=$* NAME=agonoids OBJDIR=optimization/build/$*-obj BINDIR=optimization/build/$*
+	$(MAKE) -C .. BUILD=development HIT=$* NAME=agonoids OBJDIR=optimization/build/$*-obj BINDIR=optimization/build/$*
 
 games: game-ref game-adl
 	python3 -B audit.py build/ref/agonoids.map build/adl/agonoids.map
