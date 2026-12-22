@@ -39,9 +39,9 @@ endif
 
 AGONVEC_DIR ?= ../agonvec
 # cli selects decimal, also used directly by options and highscores.
-override AGONVEC_MODULES := cli
+override AGONVEC_MODULES := cli config mos_env
 include $(AGONVEC_DIR)/mk/agonvec.mk
-AGONVEC_OBJS := $(patsubst $(AGONVEC_ROOT)/src/%.c,$(OBJDIR)/agonvec/%.o,$(AGONVEC_SOURCES))
+AGONVEC_OBJS := $(patsubst $(AGONVEC_ROOT)/src/%,$(OBJDIR)/agonvec/%.o,$(basename $(AGONVEC_SOURCES)))
 
 # Override SDK source discovery before it creates link prerequisites. Keep
 # the tested link order and never compile benchmark.c for release.
@@ -59,21 +59,29 @@ include $(shell agondev-config --makefile)
 include $(AGONRUNTIME_ADDON_DIR)/runtime.mk
 
 $(OBJS): Makefile
-$(OBJDIR)/options.o $(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
-$(OBJDIR)/options.o $(OBJDIR)/highscore.o $(AGONVEC_OBJS): $(AGONVEC_ROOT)/include/agonvec/decimal.h
-$(OBJDIR)/options.o $(OBJDIR)/agonvec/cli.o: $(addprefix $(AGONVEC_ROOT)/include/agonvec/,cli.h config.h env.h)
-$(OBJDIR)/agonvec/cli.o: $(AGONVEC_ROOT)/include/agonvec/version.h
+OPTIONS_OBJS := $(filter %/options.o %/main.o %/benchmark.o,$(OBJS))
+AV_HEADERS := $(AGONVEC_ROOT)/include/agonvec
+$(OPTIONS_OBJS) $(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
+$(OPTIONS_OBJS) $(OBJDIR)/agonvec/cli.o $(OBJDIR)/agonvec/config.o: $(AV_HEADERS)/config.h $(AV_HEADERS)/env.h
+$(OBJDIR)/options.o $(OBJDIR)/highscore.o $(OBJDIR)/agonvec/decimal.o $(OBJDIR)/agonvec/cli.o: $(AV_HEADERS)/decimal.h
+$(OBJDIR)/options.o $(OBJDIR)/agonvec/cli.o: $(AV_HEADERS)/cli.h
+$(OBJDIR)/agonvec/cli.o: $(AV_HEADERS)/version.h
+$(OBJDIR)/options.o $(OBJDIR)/agonvec/mos_env.o: $(AV_HEADERS)/mos_env.h $(AV_HEADERS)/env.h
+$(OBJDIR)/agonvec/mos_env.o: $(AGONVEC_ROOT)/src/mos_lookup.h
+$(OBJDIR)/agonvec/mos_lookup.o: $(INCLUDEDIR)/agon/mos.inc
 $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.c
 	@mkdir -p $(dir $@)
 	$(V)$(CC) $(CFLAGS) $< -c -o $@
+$(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.asm
+	@mkdir -p $(dir $@)
+	$(V)$(ASM) -march=ez80+full -I $(INCLUDEDIR) $< -o $@
 
 $(OBJDIR)/main.o: CFLAGS += $(HIT_FLAG)
 $(OBJDIR)/main.o: include/hit.h
-$(OBJDIR)/main.o $(OBJDIR)/options.o: include/options.h include/autopilot.h include/version.h
+$(OPTIONS_OBJS): include/options.h include/autopilot.h include/version.h
 ifeq ($(BUILD),development)
 CFLAGS += -DAGONOIDS_DEVELOPMENT
 $(OBJDIR)/main.o $(OBJDIR)/benchmark.o: include/benchmark.h
-$(OBJDIR)/benchmark.o: include/options.h include/autopilot.h include/version.h
 BENCH_OPT := $(lastword $(filter -O%,$(CFLAGS)))
 $(OBJDIR)/benchmark.o: override CFLAGS += -DBENCH_OPT=\"$(BENCH_OPT)\"
 endif

@@ -18,7 +18,7 @@ Download `agonoids-0.2.1.zip` and its `.sha256` file from [GitHub Releases](http
 
 ## Build and play
 
-Use agondev 0.23 with sibling checkouts `../agonvec` and `../agonruntime-addon` (override with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`).
+Use agondev 0.23 with sibling checkouts `../agonvec` and `../agonruntime-addon` (0.1.1, with IY indirect calls). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`.
 
 | Build | Binary | Objects | Benchmark |
 |---|---|---|---|
@@ -28,6 +28,8 @@ Use agondev 0.23 with sibling checkouts `../agonvec` and `../agonruntime-addon` 
 Maps are beside the binaries. Switch profiles without cleaning. `make clean` and `make BUILD=development clean` remove the respective output trees. Clean both after changing toolchain or library revisions.
 
 Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, fire shoots, down hyperspace. Escape exits. Fire on either joystick selects that port; arrow keys and Space also support keyboard-only play. Space starts the game and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
+
+On MOS 3.0+, `--aspect=4:3` or `--aspect=16:9` overrides `AgonVec$Aspect` (default `4:3`). Benchmarks skip this environment variable. The setting is recorded at startup; **rendering remains 640×480 in 4:3** even when 16:9 is selected.
 
 ## Features
 

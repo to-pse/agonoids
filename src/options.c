@@ -6,10 +6,12 @@
 #include "../include/version.h"
 #include <agonvec/cli.h>
 #include <agonvec/decimal.h>
+#include <agonvec/mos_env.h>
 #include <stdio.h>
 #include <string.h>
 
 GameOptions options={false,true,true,true,false,true,true,1,3,12345,AUTO_OFF,AUTO_RELAXED};
+av_config resolved_config;
 #ifdef AGONOIDS_DEVELOPMENT
 unsigned benchmark_ticks;
 #endif
@@ -92,7 +94,7 @@ static av_cli_status benchmark(av_cli_args *args,void *ctx,const char *value){
  &(const av_cli_option){name,NULL,"",enable_##field}, \
  &(const av_cli_option){"no-" name,NULL,"",disable_##field}
 static const av_cli_option *const descriptors[]={
- &av_cli_help, &av_cli_version, &av_cli_seed,
+ &av_cli_help, &av_cli_version, &av_cli_aspect, &av_cli_seed,
  FLAGS("diag",diagnostics), FLAGS("damping",damping), FLAGS("sound",sound),
  FLAGS("ufo",ufo), FLAGS("hyperspace",hyperspace), FLAGS("highscore",highscore),
  &(const av_cli_option){"auto","off|evade|fire|full","",auto_mode},
@@ -120,6 +122,7 @@ int options_parse(int argc,char **argv){
  av_cli_status status=av_cli_parse(&args,argc,argv,descriptors,&parsed);
  if(status==AV_CLI_HELP){
   puts("AGONOIDS " AGONOIDS_VERSION "\nUsage: agonoids [options]\n--help / --version\n"
+       "--aspect=4:3|16:9 [4:3]  16:9 rendering not yet enabled\n"
        "--[no-]diag       [off]\n--[no-]damping    [on]\n--[no-]sound      [on]\n"
        "--[no-]ufo        [on]\n--[no-]hyperspace [on]\n--[no-]highscore  [on]\n"
        "--auto=off|evade|fire|full [off]\n--auto-timing=fast|relaxed|slow [relaxed]\n"
@@ -136,6 +139,16 @@ int options_parse(int argc,char **argv){
  if(status==AV_CLI_VERSION){puts("AGONOIDS " AGONOIDS_VERSION);return 1;}
  if(status!=AV_CLI_OK){
   fputs("Invalid option: ",stdout);puts(argv[args.error_index]);puts("Use --help");
+  return -1;
+ }
+ const av_config_profile *profile=NULL;
+#ifdef AGONOIDS_DEVELOPMENT
+ /* Even an unlocked profile skips the aspect environment, but not metadata. */
+ static const av_config_profile benchmark_profile={AV_ASPECT_UNSET};
+ if(parsed.ticks)profile=&benchmark_profile;
+#endif
+ if(av_config_resolve(&resolved_config,&args.config,profile,av_mos_env_read,NULL)!=AV_CONFIG_OK){
+  puts("Invalid configuration");
   return -1;
  }
  if(args.seed){

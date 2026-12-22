@@ -40,6 +40,10 @@ def load_game(variant, image=None):
     for name,pc in addr.items():
         if name.startswith('vdp_') or name in ('mos_puts','getsysvar_time','resetJoysticks','hs_load'):
             ram[pc] = 0xc9
+    # No MOS function table in the CPU model. Keep the actual resolver and reader.
+    if 'av_mos_lookup_readvar' in addr:
+        pc = addr['av_mos_lookup_readvar']
+        ram[pc:pc+3] = b'\x3e\x17\xc9'       # LD A,23 (MOS_UNSUPPORTED); RET
     pc = addr['getJoystickButtons']
     ram[pc:pc+5] = b'\x21\xff\xff\xff\xc9'  # LD HL,-1; RET
     pc = addr['vdp_getKeyMap']
