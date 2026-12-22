@@ -11,9 +11,9 @@ RUNBIN /agonoids.bin --benchmark=w1
 RUNBIN /agonoids.bin --benchmark=w10
 ```
 
-`--benchmark` selects `w1` (wave 1, seed 123); `w10` starts at wave 10 with seed 4242. Both use 3,600 steps, three lives, FULL/FAST, no sound, UFOs, damping and hyperspace enabled. Photograph the whole `DONE` page including the header and histogram, then press Escape. Escape during a run cancels it without a report.
+`--benchmark` selects `w1` (wave 1, seed 123); `w10` starts at wave 10 with seed 4242. Both use 3,600 steps, three lives, FULL/FAST, no sound, UFOs, damping and hyperspace enabled. Photograph the whole `DONE` page including the header and histogram, then press Escape. Escape during a run cancels it without a `DONE` page.
 
-`--benchmark-steps=N` requires a profile selection (bare or named). Legacy `--benchmark=N` selects the default with that budget. Both take decimal 1 through 1,000,000 to keep `frames × 1200` in range. A leading digit reserves the argument for the decimal form. Mixing legacy with any standard benchmark option is an error, even for equal budgets. Within one syntax the last selection and last budget win independently. Each budget must be valid; only the final case-sensitive name is resolved. Explicit game settings override defaults in any order:
+`--benchmark-steps=N` requires a profile selection (bare or named). Legacy `--benchmark=N` selects the default with that budget. Both take decimal 1 through 1,000,000 to keep `frames × 1200` in range. A leading digit reserves the argument for the decimal form. Mixing legacy with a profile selection or separate step budget is an error, even for equal budgets. Within one syntax the last selection and last budget win independently. Each budget must be valid; only the final case-sensitive name is resolved. Explicit game settings override defaults in any order:
 
 ```text
 RUNBIN /agonoids.bin --auto=fire --benchmark=w10 --benchmark-steps=600 --auto-timing=slow --sound
@@ -22,6 +22,23 @@ RUNBIN /agonoids.bin --auto=fire --benchmark=w10 --benchmark-steps=600 --auto-ti
 `--lives`, `--no-ufo`, `--no-damping` and `--no-hyperspace` also apply. Manual inputs stay neutral, including in `--auto=off` and partially automated modes. Only Escape is read. Live diagnostics, loading scores, initials and saving are disabled even with `--diag` or `--highscore`.
 
 `REFERENCE` means unchanged effective settings. Changes to steps, seed, wave, lives, autopilot, timing, sound, UFOs, damping, hyperspace or requested aspect show `MODIFIED`. `AgonVec$Aspect` is skipped; `--aspect=16:9` is recorded but rendering stays 4:3. Platform/emulator and host OS/architecture are reported separately (`unknown` when unavailable). See the [legacy equivalents](../README.md#fixed-tick-benchmark).
+
+## Benchmark CSV
+
+Development writes a new `/agonoids-bench-v2-NNNNNN.csv` after measurement, starting at `000001`. The default applies to both named and legacy runs. Use at most one export option, only with a benchmark:
+
+```text
+RUNBIN /agonoids.bin --benchmark=w10 --benchmark-csv=/messung
+RUNBIN /agonoids.bin --benchmark=9 --no-benchmark-csv
+```
+
+Use an existing absolute directory, `/` or slash-separated ASCII names containing letters, digits, `_`, `-` and `.`. No trailing dots, empty segments or trailing slash except for `/`. The complete filename must fit 127 bytes. There is no directory creation or fallback. A save error gives exit status 1 independently of the benchmark result. Check `CSV OK` after closing the page; a failed write may leave a fragment which is never overwritten.
+
+Each complete file has a 126-field header and one row (`schema=2`, `row_index=row_count=1`). `*_req` records explicit choices before game rules. Empty fields mean unavailable, including unmeasured byte totals. `end_hash` is decimal; the screen shows hex. Escape during play saves the measured prefix as `ABORTED/USER`. A result-page error can leave `status=OK` with `run_status=ERR`. Only use completed, successful runs for comparisons.
+
+Startup reads the existing platform and host settings and the optional MOS declarations `AgonVec$MOSVersion`, `AgonVec$VDPVersion`, `AgonVec$EmulatorVersion` and `AgonVec$HardwareID`. Supply only known values (ASCII tokens, up to 32 bytes). They do not change simulation or reference status.
+
+For the default ADL build keep `obj-development/meta/manifest.json` and `obj-development/meta/agonoids.bin.json` with the binary. The former describes build inputs and ordered arguments. The latter matches `build_id` to the final named BIN's size and SHA-256. `binary_bytes` and `run_utc` stay empty on target.
 
 ## Stage 1 replay
 

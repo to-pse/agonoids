@@ -41,7 +41,7 @@ AGONVEC_DIR ?= ../agonvec
 # cli selects decimal, also used directly by options and highscores.
 override AGONVEC_MODULES := cli config mos_env
 ifeq ($(BUILD),development)
-override AGONVEC_MODULES += benchmark
+override AGONVEC_MODULES += benchmark_csv
 endif
 include $(AGONVEC_DIR)/mk/agonvec.mk
 AGONVEC_OBJS := $(patsubst $(AGONVEC_ROOT)/src/%,$(OBJDIR)/agonvec/%.o,$(basename $(AGONVEC_SOURCES)))
@@ -60,11 +60,17 @@ override OBJS := $(addprefix $(OBJDIR)/,$(GAME_OBJS)) $(AGONVEC_OBJS)
 AGONRUNTIME_ADDON_DIR ?= ../agonruntime-addon
 include $(shell agondev-config --makefile)
 include $(AGONRUNTIME_ADDON_DIR)/runtime.mk
+ifneq ($(AGONRUNTIME_ADDON_VERSION),0.1.2)
+$(error AGONRUNTIME-ADDON 0.1.2 required)
+endif
+ifneq ($(shell awk '/^#define AGONVEC_VERSION / {print $$3}' $(AGONVEC_ROOT)/include/agonvec/version.h),"0.1.1")
+$(error AGONVEC 0.1.1 required)
+endif
 
 $(OBJS): Makefile
 OPTIONS_OBJS := $(addprefix $(OBJDIR)/,$(filter options.o main.o benchmark.o,$(GAME_OBJS)))
 AV_HEADERS := $(AGONVEC_ROOT)/include/agonvec
-$(OPTIONS_OBJS) $(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
+$(OPTIONS_OBJS) $(OBJDIR)/highscore.o $(AGONVEC_OBJS): private CFLAGS += $(AGONVEC_CPPFLAGS)
 $(OPTIONS_OBJS) $(OBJDIR)/agonvec/cli.o $(OBJDIR)/agonvec/config.o: $(AV_HEADERS)/config.h $(AV_HEADERS)/env.h
 $(OBJDIR)/options.o $(OBJDIR)/highscore.o $(OBJDIR)/agonvec/decimal.o $(OBJDIR)/agonvec/cli.o: $(AV_HEADERS)/decimal.h
 $(OBJDIR)/options.o $(OBJDIR)/agonvec/cli.o: $(AV_HEADERS)/cli.h
@@ -79,7 +85,7 @@ $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.asm
 	@mkdir -p $(dir $@)
 	$(V)$(ASM) -march=ez80+full -I $(INCLUDEDIR) $< -o $@
 
-$(OBJDIR)/main.o: CFLAGS += $(HIT_FLAG)
+$(OBJDIR)/main.o: private CFLAGS += $(HIT_FLAG)
 $(OBJDIR)/main.o: include/hit.h
 $(OPTIONS_OBJS): include/options.h include/autopilot.h include/version.h
 ifeq ($(BUILD),development)
@@ -89,7 +95,31 @@ $(OBJDIR)/agonvec/benchmark.o: $(AV_HEADERS)/decimal.h
 $(OBJDIR)/main.o $(OBJDIR)/benchmark.o: $(AV_HEADERS)/benchmark_run.h
 $(OBJDIR)/main.o $(OBJDIR)/benchmark.o: include/benchmark.h
 BENCH_OPT := $(lastword $(filter -O%,$(CFLAGS)))
-$(OBJDIR)/benchmark.o: override CFLAGS += -DBENCH_OPT=\"$(BENCH_OPT)\"
+META := $(OBJDIR)/meta
+BENCH_FLAGS := -DBENCH_OPT=$(BENCH_OPT) -I$(META)
+$(OBJDIR)/benchmark.o: private override CFLAGS += $(BENCH_FLAGS)
+
+# Re-evaluate provenance even after a commit with no source timestamp change.
+# Only a changed header invalidates objects (including flag-only changes).
+AV_INPUTS := mk/agonvec.mk tools/report_build.py $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES)) \
+  src/mos_lookup.h src/csv_mos.h src/csv_wide.h \
+  $(addprefix include/agonvec/,$(addsuffix .h,$(AGONVEC_SELECTED) env benchmark_run version))
+GAME_INPUTS := Makefile scripts/benchmark_build.py $(wildcard include/*.h) \
+  $(addprefix src/,$(patsubst %.o,%.c,$(filter-out hit_adl.o,$(GAME_OBJS)))) \
+  $(if $(filter hit_adl.o,$(GAME_OBJS)),src/hit_adl.asm)
+RT_INPUTS := runtime.mk sources.mk linker.conf src/setflag.asm startup/crt0.src \
+  startup/arg_processing.c startup/static_exit.c src/textformat.c src/lib/libc/console_input.h \
+  $(RT_SOURCES) $(patsubst $(RT_ROOT)%,%,$(RT_HEADERS))
+.PHONY: check-meta benchmark-artifact
+$(OBJS): $(META)/report_build.h
+$(META)/report_build.h: check-meta
+	$(V)python3 -B scripts/benchmark_build.py $(META) $(BINDIR) $(AGONVEC_DIR) $(AGONRUNTIME_ADDON_DIR) \
+	  $(CC) $(TARGET) $(HIT) '$(AGONVEC_SELECTED)' '$(GAME_INPUTS)' '$(AV_INPUTS)' '$(RT_INPUTS)' \
+	  '$(CFLAGS)' '$(AGONVEC_CPPFLAGS)' '$(HIT_FLAG)' '$(BENCH_FLAGS)' '$(ASMFLAGS)' '$(RT_CCFLAGS)' \
+	  '$(LINKERFLAGS)$(LINKBINARY) $(OBJS) $(LINKERLIBFLAGS)'
+all: benchmark-artifact
+benchmark-artifact: $(BINARY)
+	$(V)python3 $(AGONVEC_DIR)/tools/report_build.py $(META) --artifact $<
 endif
 
 .PHONY: comparison

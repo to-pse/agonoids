@@ -18,7 +18,7 @@ Download `agonoids-0.2.1.zip` and its `.sha256` file from [GitHub Releases](http
 
 ## Build and play
 
-Use agondev 0.23 with sibling checkouts `../agonvec` and `../agonruntime-addon` (0.1.1, with IY indirect calls). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`.
+Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.1, `c32f297`) and `../agonruntime-addon` (0.1.2, `8de1eab`). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`. Development also requires Python 3 for the build manifest.
 
 | Build | Binary | Objects | Benchmark |
 |---|---|---|---|
@@ -73,6 +73,8 @@ Copy `bin-development/agonoids.bin` to the SD root and choose one MOS command. R
 `--benchmark` selects `w1` (seed 123); `w10` uses seed 4242. Both run 3,600 simulation steps with three lives, FULL/FAST and sound off. Use `--benchmark-steps=N` to change the budget (1–1,000,000). Legacy `--benchmark=N` sets a `w1` budget and cannot be mixed with profile or step options. The legacy wave-10 command therefore shows `w1 MODIFIED` with the same simulation as `w10 REFERENCE`.
 
 Explicit game options override defaults in any order. Live diagnostics and high scores are disabled. Escape cancels a run or closes its results page. Compare hashes for identical settings; the number of submitted frames may differ.
+
+Development automatically saves one [schema-2 CSV](optimization/BENCHMARK.md#benchmark-csv) per run, starting at `/agonoids-bench-v2-000001.csv`. Add `--benchmark-csv=/messung` to select an existing directory or `--no-benchmark-csv` to skip export. Check the separate benchmark and CSV results at the MOS prompt.
 
 See the [performance summary](optimization/STATUS.md) for all three stages and the [Console8 benchmark protocol](optimization/BENCHMARK.md) for timing and state hashes. The [physics](optimization/NATIVE24.md) and [renderer](optimization/RENDERER.md) comparisons each use the same ADL collision kernel in both games.
 

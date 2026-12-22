@@ -138,3 +138,4 @@ trace: games game-combo build-cpu
 
 benchmark-test: games game-combo build-cpu
 	python3 -B benchmark_test.py
+	python3 -B benchmark_csv_test.py

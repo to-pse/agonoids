@@ -6,6 +6,7 @@
 #include "../include/options.h"
 #ifdef AGONOIDS_DEVELOPMENT
 #include "../include/benchmark.h"
+#include <agonvec/mos_env.h>
 #endif
 #include "../include/hit.h"
 #include "../include/version.h"
@@ -100,12 +101,15 @@ static void move(Body *b){
 }
 #if defined(AGONOIDS_HIT_REF)
 #define HIT_NAME "REF"
+#define HIT_KERNEL "REF"
 static int hit(const Body *a,const Body *b,int r){int x=(int)((a->x-b->x)/Q),y=(int)((a->y-b->y)/Q);if(x>320)x-=640;if(x< -320)x+=640;if(y>240)y-=480;if(y< -240)y+=480;if(x>r||x< -r||y>r||y< -r)return 0;return x*x+y*y<=r*r;}
 #elif defined(AGONOIDS_HIT_COMBO) || !defined(AGONDEV)
 #define HIT_NAME "COMBO"
+#define HIT_KERNEL "COMBO"
 #define hit hit_combined
 #else
 #define HIT_NAME "ADL N24 RENDER"
+#define HIT_KERNEL "ADL"
 #define hit hit_adl
 #endif
 static void spawn(int k,int32_t x,int32_t y){for(int i=0;i<NR;i++)if(!rocks[i].life){Body *b=&rocks[i];*b=(Body){x,y,randrange(401)-200,randrange(401)-200,1,k};b->variant=randrange(3);if(!b->vx&&!b->vy)b->vx=100;return;}}
@@ -370,35 +374,37 @@ static uint32_t state_hash(const Benchmark *b){
 
 /* A cancelled run succeeds without a page. An output failure invalidates
  * even the final packet, independently of the first terminal run status. */
-static bool run_benchmark(size_t *report){
- Benchmark b={0};
- if(!av_benchmark_run_init(&b.run,&benchmark_config))return false;
+static size_t run_benchmark(Benchmark *b){
+ *b=(Benchmark){0};
+ if(!av_benchmark_run_init(&b->run,&benchmark_config)){b->status=BENCH_SETUP;return 0;}
  start_game(true);
  fence();
  uint32_t last=getsysvar_time();
- b.start=b.last=b.window_start=last;
- while(av_benchmark_can_step(&b.run)){
-  if(vdp_getKeyCode()==27){av_benchmark_abort(&b.run);break;}
+ b->start=b->last=b->window_start=last;
+ while(av_benchmark_can_step(&b->run)){
+  if(vdp_getKeyCode()==27){av_benchmark_abort(&b->run);break;}
   uint32_t ticks=(getsysvar_time()-last)/2;
   if(!ticks)continue;
   last+=ticks*2;
   if(ticks>8)ticks=8;
-  for(unsigned count=(unsigned)ticks;count&&av_benchmark_can_step(&b.run);--count){
+  for(unsigned count=(unsigned)ticks;count&&av_benchmark_can_step(&b->run);--count){
    if(over)start_game(true); /* no menu or idle ticks between rounds */
    play_tick(0);
-   if(over)++b.game_overs;
-   av_benchmark_step_done(&b.run);
+   if(over)++b->game_overs;
+   av_benchmark_step_done(&b->run);
   }
   unsigned n=render();
-  if(!n||n>sizeof cmd){av_benchmark_fail(&b.run);return false;}
+  if(!n||n>sizeof cmd){av_benchmark_fail(&b->run);b->status=BENCH_PACKET;return 0;}
   /* mos_puts has no delivery status. Count submissions after it returns. */
   mos_puts((const char*)cmd,n,0);
-  benchmark_frame(&b,getsysvar_time());
+  benchmark_frame(b,getsysvar_time());
  }
- if(b.run.status==AV_BENCHMARK_ABORTED)return true;
- if(b.run.status!=AV_BENCHMARK_COMPLETE)return false;
- *report=benchmark_report(&b,HIT_NAME,state_hash(&b),cmd,sizeof cmd);
- return *report!=0;
+ if(b->run.status==AV_BENCHMARK_ABORTED){b->status=BENCH_USER;return 0;}
+ if(b->run.status!=AV_BENCHMARK_COMPLETE){b->status=BENCH_SETUP;return 0;}
+ b->hash=state_hash(b);
+ size_t report=benchmark_report(b,HIT_NAME,b->hash,cmd,sizeof cmd);
+ if(!report)b->status=BENCH_RESULT_TEXT;
+ return report;
 }
 #endif
 
@@ -436,17 +442,24 @@ int main(int argc,char **argv){
   vdp_audio_set_waveform(6,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(4,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(5,VDP_AUDIO_WAVEFORM_SQUARE);
  }
 #ifdef AGONOIDS_DEVELOPMENT
+ Benchmark result;
+ BenchmarkFile file;
+ av_report_env env;
  size_t report=0;
- bool valid=true;
- if(benchmark_config.profile)valid=run_benchmark(&report);
- else
+ if(benchmark_config.profile){
+  if(benchmark_request.directory)av_report_env_read(&env,av_mos_env_read,NULL);
+  report=run_benchmark(&result);
+ }else
 #endif
   run_interactive();
  if(options.sound){ufo_audio_stop();sound_shutdown();vdp_audio_disable_channel(4);vdp_audio_disable_channel(5);vdp_audio_disable_channel(6);}
 #ifdef AGONOIDS_DEVELOPMENT
- if(report){
-  mos_puts((const char*)cmd,report,0);
-  while(vdp_getKeyCode()!=27){}
+ if(benchmark_config.profile){
+  if(report)mos_puts((const char*)cmd,report,0);
+  /* Only now is the packet buffer free, including on the error paths. */
+  if(benchmark_request.directory)benchmark_save(&result,&env,HIT_KERNEL,&file,cmd,sizeof cmd);
+  else file.status=AV_CSV_DISABLED;
+  if(report)while(vdp_getKeyCode()!=27){}
  }
 #endif
  fence();
@@ -455,7 +468,7 @@ int main(int argc,char **argv){
  vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);
  vectorfont_shutdown();vdp_mode(0);vdp_cursor_enable(true);
 #ifdef AGONOIDS_DEVELOPMENT
- if(!valid)return 1;
+ if(benchmark_config.profile)return benchmark_exit(result.status,&file);
 #endif
  return 0;
 }

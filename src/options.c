@@ -13,7 +13,9 @@
 GameOptions options={false,true,true,true,false,true,true,1,3,12345,AUTO_OFF,AUTO_RELAXED};
 av_config resolved_config;
 #ifdef AGONOIDS_DEVELOPMENT
+#include <agonvec/csv.h>
 av_benchmark_result benchmark_config;
+BenchmarkRequest benchmark_request;
 /* Profile IDs are the starting waves. */
 static const av_benchmark_profile profiles[]={
  {"w1",1,3600,123,true,AV_BENCHMARK_STEPS|AV_BENCHMARK_SEED},
@@ -27,7 +29,8 @@ typedef struct {
  bool practice;
 #ifdef AGONOIDS_DEVELOPMENT
  av_benchmark_cli request;
- bool legacy,sound_set,mode_set,timing_set,wave_set;
+ BenchmarkRequest csv;
+ bool legacy,csv_set;
 #endif
 } ParsedOptions;
 
@@ -38,18 +41,19 @@ typedef struct {
   p->game.field=enabled; mark; \
   return AV_CLI_OK; \
  }
-#define SWITCH(field) FLAG(enable_##field,field,true,) FLAG(disable_##field,field,false,)
+#ifdef AGONOIDS_DEVELOPMENT
+#define MARK(field) p->csv.field##_set=true
+#else
+#define MARK(field)
+#endif
+#define SWITCH(field) FLAG(enable_##field,field,true,MARK(field)) FLAG(disable_##field,field,false,MARK(field))
 SWITCH(diagnostics)
 SWITCH(damping)
-#ifdef AGONOIDS_DEVELOPMENT
-FLAG(enable_sound,sound,true,p->sound_set=true)
-FLAG(disable_sound,sound,false,p->sound_set=true)
-#else
 SWITCH(sound)
-#endif
 SWITCH(ufo)
 SWITCH(hyperspace)
 SWITCH(highscore)
+#undef MARK
 #undef SWITCH
 #undef FLAG
 
@@ -62,7 +66,7 @@ static av_cli_status auto_mode(av_cli_args *args,void *ctx,const char *value){
  else if(!strcmp(value,"full"))p->game.auto_mode=AUTO_FULL;
  else return AV_CLI_INVALID;
 #ifdef AGONOIDS_DEVELOPMENT
- p->mode_set=true;
+ p->csv.mode_set=true;
 #endif
  return AV_CLI_OK;
 }
@@ -75,7 +79,7 @@ static av_cli_status auto_timing(av_cli_args *args,void *ctx,const char *value){
  else if(!strcmp(value,"slow"))p->game.auto_timing=AUTO_SLOW;
  else return AV_CLI_INVALID;
 #ifdef AGONOIDS_DEVELOPMENT
- p->timing_set=true;
+ p->csv.timing_set=true;
 #endif
  return AV_CLI_OK;
 }
@@ -92,7 +96,7 @@ static av_cli_status start_wave(av_cli_args *args,void *ctx,const char *value){
  (void)args;
  ParsedOptions *p=ctx;
 #ifdef AGONOIDS_DEVELOPMENT
- p->wave_set=true;
+ p->csv.wave_set=true;
 #endif
  return practice_number(p,value,999,&p->game.start_wave);
 }
@@ -100,10 +104,38 @@ static av_cli_status start_wave(av_cli_args *args,void *ctx,const char *value){
 static av_cli_status lives(av_cli_args *args,void *ctx,const char *value){
  (void)args;
  ParsedOptions *p=ctx;
+#ifdef AGONOIDS_DEVELOPMENT
+ p->csv.lives_set=true;
+#endif
  return practice_number(p,value,99,&p->game.lives);
 }
 
 #ifdef AGONOIDS_DEVELOPMENT
+/* Syntax only. Directory existence is checked by the writer after the run. */
+static bool csv_directory(const char *s){
+ if(*s!='/')return false;
+ if(!s[1])return true;
+ size_t n=1;
+ for(;s[n];++n){
+  if(n+sizeof("/" BENCHMARK_STEM "-000000.csv")>AV_CSV_PATH_MAX)return false;
+  char c=s[n];
+  if(c=='/'){
+   if(s[n-1]=='/'||s[n-1]=='.')return false;
+  }else if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||
+             c=='_'||c=='-'||c=='.'))return false;
+ }
+ return s[n-1]!='/'&&s[n-1]!='.';
+}
+
+static av_cli_status export_option(av_cli_args *args,void *ctx,const char *value){
+ (void)args;
+ ParsedOptions *p=ctx;
+ if(p->csv_set||(value&&!csv_directory(value)))return AV_CLI_INVALID;
+ p->csv_set=true;
+ p->csv.directory=value; /* flag without value: --no-benchmark-csv */
+ return AV_CLI_OK;
+}
+
 /* Keep frames * 1200 in range. Check every occurrence, even if superseded. */
 static av_cli_status budget(av_cli_args *args,ParsedOptions *p,const char *value){
  av_cli_status status=av_cli_benchmark_steps.apply(args,&p->request,value);
@@ -131,10 +163,10 @@ static av_cli_status benchmark(av_cli_args *args,void *ctx,const char *value){
 
 static void benchmark_defaults(ParsedOptions *p,av_benchmark_result *result){
  GameOptions *g=&p->game;
- if(!p->wave_set)g->start_wave=result->profile->id;
- if(!p->mode_set)g->auto_mode=AUTO_FULL;
- if(!p->timing_set)g->auto_timing=AUTO_FAST;
- if(!p->sound_set)g->sound=false;
+ if(!p->csv.wave_set)g->start_wave=result->profile->id;
+ if(!p->csv.mode_set)g->auto_mode=AUTO_FULL;
+ if(!p->csv.timing_set)g->auto_timing=AUTO_FAST;
+ if(!p->csv.sound_set)g->sound=false;
  g->seed=result->seed;
  g->seed_set=true;
  g->diagnostics=g->highscore=false;
@@ -162,6 +194,8 @@ static const av_cli_option *const descriptors[]={
 #ifdef AGONOIDS_DEVELOPMENT
  &(const av_cli_option){"benchmark",AV_CLI_OPTIONAL("NAME|N"),"",benchmark},
  &(const av_cli_option){"benchmark-steps","N","1..1000000",benchmark_steps},
+ &(const av_cli_option){"benchmark-csv","PATH","",export_option},
+ &(const av_cli_option){"no-benchmark-csv",NULL,"",export_option},
 #endif
  NULL
 };
@@ -182,6 +216,8 @@ int options_parse(int argc,char **argv){
        "--benchmark[=w1|w10]  3600 steps, full/fast, silent [w1]\n"
        "--benchmark-steps=N   1..1000000, requires a benchmark\n"
        "--benchmark=N         legacy w1 budget; do not mix forms\n"
+       "--benchmark-csv=PATH  existing absolute directory [/]\n"
+       "--no-benchmark-csv   disable automatic benchmark export\n"
        "Seed, wave, lives or benchmark disables highscore saving."
 #else
        "Seed, wave or lives disables highscore saving."
@@ -206,7 +242,19 @@ int options_parse(int argc,char **argv){
  }
  /* Even an unlocked profile skips the aspect environment, but not metadata. */
  static const av_config_profile benchmark_profile={AV_ASPECT_UNSET};
- if(result.profile)profile=&benchmark_profile;
+ if(parsed.csv_set&&!result.profile){
+  puts("CSV options require --benchmark");
+  return -1;
+ }
+ if(result.profile){
+  profile=&benchmark_profile;
+  parsed.csv.game=parsed.game;
+  parsed.csv.game.seed=args.seed;
+  parsed.csv.aspect=args.config.aspect;
+  parsed.csv.steps=parsed.request.steps;
+  parsed.csv.selection=parsed.legacy?"legacy":parsed.request.name?"named":"default";
+  if(!parsed.csv_set)parsed.csv.directory="/";
+ }
 #endif
  if(av_config_resolve(&resolved_config,&args.config,profile,av_mos_env_read,NULL)!=AV_CONFIG_OK){
   puts("Invalid configuration");
@@ -219,6 +267,7 @@ int options_parse(int argc,char **argv){
  if(args.seed||parsed.practice)parsed.game.highscore=false;
 #ifdef AGONOIDS_DEVELOPMENT
  if(result.profile)benchmark_defaults(&parsed,&result);
+ benchmark_request=parsed.csv;
  benchmark_config=result;
 #endif
  options=parsed.game;

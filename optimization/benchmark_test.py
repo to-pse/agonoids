@@ -29,6 +29,8 @@ def state_hash(addr,ticks,ends):
 
 def check(variant, args, ticks, delays=(2,), abort=False, observe=None, image=None):
     addr,sections,cmd = load_game(variant,image)
+    if 'benchmark_save' in addr:
+        args = [*args,'--no-benchmark-csv']  # SD-free baseline; see benchmark_csv_test.py
     # Fail on SD access, including an otherwise invisible highscore load.
     for symbol in ('hs_load','hs_insert'):
         ram[addr[symbol]] = 0x76  # HALT
@@ -125,7 +127,7 @@ def check_output_failure(budget):
     def frame(sp, cycles):
         output.append(sp)
 
-    args = ['agonoids','--benchmark',f'--benchmark-steps={budget}']
+    args = ['agonoids','--benchmark',f'--benchmark-steps={budget}','--no-benchmark-csv']
     result = run_game(addr,args,4,frame,tick,addr['play_tick'])
     assert result & 0xffffff == 1 and len(steps) == 1 and not output
 

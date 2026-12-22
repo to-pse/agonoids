@@ -14,6 +14,16 @@ extern av_config resolved_config; /* Startup snapshot; rendering remains 4:3. */
 #ifdef AGONOIDS_DEVELOPMENT
 #include <agonvec/benchmark.h>
 extern av_benchmark_result benchmark_config; /* NULL profile for interactive play */
+#define BENCHMARK_STEM "agonoids-bench-v2"
+typedef struct {
+ GameOptions game;
+ bool sound_set,mode_set,timing_set,wave_set,lives_set;
+ bool diagnostics_set,highscore_set,ufo_set,damping_set,hyperspace_set;
+ av_aspect aspect;
+ uint32_t steps;
+ const char *selection,*directory; /* borrowed argv or literal; NULL disables export */
+} BenchmarkRequest;
+extern BenchmarkRequest benchmark_request;
 #endif
 int options_parse(int argc,char **argv);
 #endif
