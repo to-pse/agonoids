@@ -271,6 +271,8 @@ static void title_init(void){
 }
 #define INITIALS_TIMEOUT (15u * 60u)
 static char initials[4]="AAA";
+static const char initials_charset[]=AV_SCORES_ALPHABET;
+static const unsigned initials_charset_count=sizeof initials_charset-1;
 static unsigned previous, repeat_dir;
 static unsigned active_port=AV_JOY_1, previous_fire;
 /* Keep the three start edges independent, even when another fire is held. */
@@ -315,24 +317,37 @@ static void arcade_tick(const volatile uint8_t *map){
  if(options.sound)sound_tick();
  if(screen==TITLE)for(int i=0;i<TITLE_ROCKS;i++)move(&title_rocks[i]);
  if(screen==TITLE||screen==SCORES){if(fire_edge){start_game(false);}else if(age>=480)enter(screen==TITLE?SCORES:TITLE);return;}
- if(screen==GAMEOVER){if(age>=120){if(startup_config.auto_mode!=AUTO_OFF){start_game(true);return;}if(options.highscore&&!auto_used&&hs_rank(score)>=0){position=0;memcpy(initials,"AAA",4);initials_idle=0;enter(INITIALS);}else enter(SCORES);}return;}
+ if(screen==GAMEOVER){if(age>=120){if(startup_config.auto_mode!=AUTO_OFF){start_game(true);return;}if(options.highscore&&!auto_used&&av_scores_rank(&highscores,score)>=0){position=0;memcpy(initials,"AAA",4);initials_idle=0;enter(INITIALS);}else enter(SCORES);}return;}
  unsigned dir=b&15;if(dir!=repeat_dir){repeat_dir=dir;repeat_age=0;}else if(dir){repeat_age++;if(repeat_age>=18&&(repeat_age-18)%5==0)edge|=dir;}
  if(edge&31)initials_idle=0;else initials_idle++;
  if(edge&4)position=(position+2)%3;if(edge&8)position=(position+1)%3;
  if(edge&3){const char *c=strchr(initials_charset,initials[position]);int k=c?(int)(c-initials_charset):0;k=(k+((edge&1)?1:initials_charset_count-1))%initials_charset_count;initials[position]=initials_charset[k];}
- if(edge&16){if(position<2)position++;else{highlight_rank=hs_rank(score);save_failed=!hs_insert(initials,score);enter(SCORES);return;}}
- if(initials_idle>=INITIALS_TIMEOUT){highlight_rank=hs_rank(score);save_failed=!hs_insert(initials,score);enter(SCORES);}
+ if((edge&16)&&position<2)position++;
+ else if((edge&16)||initials_idle>=INITIALS_TIMEOUT){
+  save_failed=!hs_insert(initials,score,&highlight_rank);
+  enter(SCORES);
+ }
 }
 static uint8_t *center(uint8_t *p,int y,unsigned size,unsigned color,const char *s){return vectorfont_append(p,(640-(int)vectorfont_width(size,s))/2,y,size,color,s);}
 static uint8_t *column(uint8_t *p,int x,int y,unsigned color,const char *s){return vectorfont_append(p,x-(int)vectorfont_width(12,s)/2,y,12,color,s);}
 static unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
  if(screen==TITLE){p=colour(p,1);for(int i=0;i<TITLE_ROCKS;i++)p=object(p,BASE+i%9,title_rocks[i].x/Q,title_rocks[i].y/Q);
  p=center(p,32,48,3,"AGONOIDS");p=center(p,105,20,1,"AN ARCADE SPACE GAME");p=colour(p,2);p=object(p,SHIP,320,240);
- if((age/30)%2==0)p=center(p,285,20,2,"FIRE OR SPACE TO START");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"HIGH SCORE ");text_uint(&tf,(unsigned long)(highscores[0].score),6,'0');}p=center(p,350,20,3,line);p=center(p,428,12,1,"TOBIAS ERICHSEN & LLM - 2026");
+ if((age/30)%2==0)p=center(p,285,20,2,"FIRE OR SPACE TO START");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"HIGH SCORE ");text_uint(&tf,highscores.count?highscores.entries[0].score:0,6,'0');}p=center(p,350,20,3,line);p=center(p,428,12,1,"TOBIAS ERICHSEN & LLM - 2026");
  p=vectorfont_append(p,640-12-(int)vectorfont_width(12,AGONOIDS_VERSION),456,12,1,AGONOIDS_VERSION);
  }else if(screen==SCORES){p=center(p,18,32,3,"HIGH SCORES");const int rank_x=198,name_x=312,score_x=426;
  p=column(p,rank_x,65,1,"RANK");p=column(p,name_x,65,1,"NAME");p=column(p,score_x,65,1,"SCORE");
- for(int i=0;i<HS_COUNT;i++){int y=92+i*28;unsigned row_color=i==highlight_rank?3:2;{TextFormat tf; text_begin(&tf,line,sizeof line);text_uint(&tf,(unsigned long)(i+1),0,' ');}p=column(p,rank_x,y,row_color,line);p=column(p,name_x,y,row_color,highscores[i].score?highscores[i].name:"---");if(highscores[i].score){TextFormat tf; text_begin(&tf,line,sizeof line);text_uint(&tf,(unsigned long)(highscores[i].score),6,'0');}else strcpy(line,"------");p=column(p,score_x,y,row_color,line);}
+ for(int i=0;i<HS_COUNT;i++){
+  const av_score_entry *entry=av_scores_at(&highscores,i);
+  int y=92+i*28;unsigned row_color=i==highlight_rank?3:2;
+  TextFormat tf; text_begin(&tf,line,sizeof line);text_uint(&tf,(unsigned long)(i+1),0,' ');
+  p=column(p,rank_x,y,row_color,line);
+  if(entry){memcpy(line,entry->initials,3);line[3]=0;}
+  p=column(p,name_x,y,row_color,entry?line:"---");
+  if(entry){text_begin(&tf,line,sizeof line);text_uint(&tf,entry->score,6,'0');}
+  else strcpy(line,"------");
+  p=column(p,score_x,y,row_color,line);
+ }
  p=center(p,398,20,2,"FIRE OR SPACE TO START");if(save_failed)p=center(p,448,12,3,"SD SAVE FAILED - SCORE IN MEMORY ONLY");
  }else if(screen==INITIALS){p=center(p,25,32,3,"NEW HIGH SCORE!");{TextFormat tf; text_begin(&tf,line,sizeof line);text_uint(&tf,(unsigned long)(score),6,'0');text_add(&tf," POINTS");}p=center(p,85,20,2,line);p=center(p,135,20,1,"ENTER YOUR INITIALS");
  for(int i=0;i<3;i++){line[0]=initials[i];line[1]=0;int x=244+i*60;p=vectorfont_append(p,x,205,48,i==position?3:2,line);if(i==position){p=colour(p,3);p=plot(p,4,x+6,270);p=plot(p,1,10,-10);p=plot(p,1,10,10);}}

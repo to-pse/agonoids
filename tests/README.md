@@ -6,6 +6,8 @@ Collision: `make -C optimization test` runs the host sweep. `make -C optimizatio
 
 Benchmark: `make -C optimization benchmark-test CEMU=/path/to/CEmu/core` builds Development for REF, ADL and COMBO and checks both 3,600-tick scenarios, catch-up, clock wrap, ESC, game over, the final state hash, frame submissions and the result page. On hardware follow the [benchmark protocol](../optimization/BENCHMARK.md).
 
+High scores: `make -C optimization highscore-test CEMU=/path/to/CEmu/core` drives the linked ADL game through GAME OVER, initials and SCORES. The CPU test supplies keyboard and joystick samples and a RAM-backed FatFS fixture. For manual checks use copies on a test SD card; see [file migration](../README.md#high-scores-in-this-source-build).
+
 Physics: `make -C optimization physics-test CEMU=/path/to/CEmu/core` compares [BASE and NATIVE24](../optimization/NATIVE24.md) at every tick and tests wrapping, damping, UFO motion and targeting. The build needs local commits `fd6c816` and `66e08e1`.
 
 Renderer: run `make -C optimization renderer-test CEMU=/path/to/CEmu/core` in the frozen SDK checkout `f522c674`. Its [Stage 2/3 comparison](../optimization/RENDERER.md) requires the original binary and SDK maps, plus commits `66e08e1` and `6b7fb32`.

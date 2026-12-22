@@ -136,9 +136,12 @@ renderer-test: renderer build-cpu
 trace: games game-combo build-cpu
 	python3 -B game_trace.py
 
-.PHONY: input-test
+.PHONY: input-test highscore-test
 input-test: games build-cpu
 	python3 -B input_test.py
+
+highscore-test: games build-cpu
+	python3 -B highscore_test.py
 
 benchmark-test: games game-combo build-cpu
 	python3 -B benchmark_test.py

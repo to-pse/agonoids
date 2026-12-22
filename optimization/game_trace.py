@@ -39,8 +39,13 @@ def load_game(variant, image=None):
 
     # Stub VDP and SD operations in RAM only; no keyboard/joystick activity.
     for name,pc in addr.items():
-        if name.startswith('vdp_') or name in ('mos_puts','getsysvar_time','resetJoysticks','hs_load'):
+        if name.startswith('vdp_') or name in ('mos_puts','getsysvar_time','resetJoysticks'):
             ram[pc] = 0xc9
+    if 'av_scorestore_load' in addr:
+        pc = addr['ffs_fopen']
+        ram[pc:pc+3] = b'\x3e\x04\xc9'  # FR_NO_FILE; keep table initialization and load
+    else:
+        ram[addr['hs_load']] = 0xc9  # older comparison images
     # No MOS function table in the CPU model. Keep the actual resolver and reader.
     if 'av_mos_lookup_readvar' in addr:
         pc = addr['av_mos_lookup_readvar']

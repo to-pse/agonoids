@@ -40,6 +40,8 @@ Startup reads the existing platform and host settings and the optional MOS decla
 
 For the default ADL build keep `obj-development/meta/manifest.json` and `obj-development/meta/agonoids.bin.json` with the binary. The former describes build inputs and ordered arguments. The latter matches `build_id` to the final named BIN's size and SHA-256. `binary_bytes` and `run_utc` stay empty on target.
 
+The `modules` list in the manifest and in the 384-byte `build_flags` field names the modules requested by the game. The build ID also covers their implicit dependencies through the module manifest, source and header hashes, compiler flags and ordered link inputs.
+
 ## Stage 1 replay
 
 For the original C vs ADL comparison extract the matching [game files](game/) **from the Stage 1 commit** into an empty directory. The copies in the 0.2.1 tree already include Stage 2 physics. The scripts without a `b` prefix run the older live diagnostic.

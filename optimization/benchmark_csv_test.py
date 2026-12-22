@@ -52,7 +52,7 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
         pc = addr['render' if fault == 'PACKET' else 'benchmark_report']
         ram[pc:pc+5] = b'\x21\0\0\0\xc9'  # LD HL,0; RET
     entries = {pc: name for name, pc in addr.items() if
-               name in controls or name.startswith(('ffs_', 'mos_f', 'rt_ffs_', 'av_csv_', 'av_report_')) or
+               name in controls or name.startswith(('ffs_', 'mos_f', 'rt_ffs_', 'av_csv_', 'av_report_', 'av_score')) or
                name in ('hs_load', 'hs_insert', 'av_mos_lookup_readvar', 'benchmark_save',
                         'av_benchmark_csv_save', 'puts', 'fputs')}
 
@@ -113,7 +113,7 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
     if samples is not None:
         assert clocks == len(samples), (clocks, samples)
     assert all(p == cmd and packet.endswith(b'\x17\0\xc3') for _, p, packet in packets)
-    assert not any(name in ('hs_load', 'hs_insert') for name, _, _ in calls)
+    assert not any(name in ('hs_load', 'hs_insert') or name.startswith('av_score') for name, _, _ in calls)
     assert not any(name in controls for name, _, _ in calls)
     # Environment validation can use the token writer before the first tick.
     # All other CSV and SD work must follow the final tick and pending page.

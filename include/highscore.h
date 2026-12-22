@@ -4,12 +4,12 @@
 
 #ifndef HIGHSCORE_H
 #define HIGHSCORE_H
+#include <agonvec/scores.h>
+
 #define HS_COUNT 10
-typedef struct { char name[4]; unsigned long score; } Highscore;
-extern Highscore highscores[HS_COUNT];
-extern const char initials_charset[];
-extern const unsigned initials_charset_count;
+extern av_scores highscores;
+
 void hs_load(void);
-int hs_rank(unsigned long score);
-int hs_insert(const char *name,unsigned long score);
+/* The inserted rank survives a failed save, just like the RAM entry. */
+bool hs_insert(const char name[3], uint32_t score, int *rank);
 #endif
