@@ -3,8 +3,10 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <agonvec/clock.h>
 #include <agonvec/mos_input.h>
+#include <agonvec/vdp.h>
 #include "../include/options.h"
 #ifdef AGONOIDS_DEVELOPMENT
 #include "../include/benchmark.h"
@@ -27,7 +29,12 @@
 #define HUD_SHIP 5142
 #define NU 6
 static uint8_t cmd[4096], shape[80];
+static av_vdp transport;
 
+/* Submission only: synchronize at setup and shutdown, never per frame. */
+static bool submit(size_t n){
+ return n && n<=sizeof cmd && av_vdp_send(&transport,cmd,n);
+}
 
 static uint8_t *plot(uint8_t *p,int k,int x,int y){*p++=25;*p++=k;*p++=(uint8_t)x;*p++=(uint16_t)x>>8;*p++=(uint8_t)y;*p++=(uint16_t)y>>8;return p;}
 static uint8_t *colour(uint8_t *p,int c){*p++=18;*p++=0;*p++=c;return p;}
@@ -56,7 +63,6 @@ static void init(void)
 }
 static void init_hud_ship(void){int x[]={0,-4,0,4,0},y[]={-7,5,3,5,-7};upload(HUD_SHIP,x,y,5);}
 static void init_ufo(void){int x[]={-22,-10,-6,6,10,22,10,-10,-22,22},y[]={0,-7,-15,-15,-7,0,7,7,0,0};upload(UFO,x,y,10);for(int i=0;i<10;i++){x[i]/=2;y[i]/=2;}upload(UFO+1,x,y,10);}
-static void fence(void){vdp_flush_drawing_commands();vdp_request_pixel_colour(0,0,true);}
 #define NR 28
 #define NS 4
 #define NP 16
@@ -416,7 +422,7 @@ static size_t run_benchmark(Benchmark *b){
  *b=(Benchmark){0};
  if(!av_benchmark_run_init(&b->run,&benchmark_config)){b->status=BENCH_SETUP;return 0;}
  start_game(true);
- fence();
+ if(!av_vdp_pixel(&transport,true))return 0;
  GameClock clock;
  b->start=b->last=b->window_start=start_clock(&clock);
  while(av_benchmark_can_step(&b->run)){
@@ -430,9 +436,7 @@ static size_t run_benchmark(Benchmark *b){
    av_benchmark_step_done(&b->run);
   }
   unsigned n=render();
-  if(!n||n>sizeof cmd){av_benchmark_fail(&b->run);b->status=BENCH_PACKET;return 0;}
-  /* mos_puts has no delivery status. Count submissions after it returns. */
-  mos_puts((const char*)cmd,n,0);
+  if(!submit(n)){av_benchmark_fail(&b->run);b->status=BENCH_PACKET;return 0;}
   benchmark_frame(b,getsysvar_time());
  }
  if(b->run.status==AV_BENCHMARK_ABORTED){b->status=BENCH_USER;return 0;}
@@ -452,7 +456,7 @@ static void run_interactive(void){
  previous=game_buttons(&initial);previous_fire=start_buttons(&initial);
  auto_key_down=(map[8]&2)!=0;timing_key_down=(map[4]&8)!=0;diag_key_down=(map[6]&4)!=0;
  if(startup_config.auto_mode!=AUTO_OFF)start_game(true);else enter(TITLE);
- fence();
+ if(!av_vdp_pixel(&transport,true))return;
  GameClock clock;
  uint32_t report=start_clock(&clock);unsigned frames=0,fps10=0;
  while(vdp_getKeyCode()!=27){
@@ -461,7 +465,7 @@ static void run_interactive(void){
   while(steps--)arcade_tick(map);
   if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}
   unsigned n=(screen==PLAY||screen==GAMEOVER)?render():menu_render();
-  mos_puts((const char*)cmd,n,0);
+  if(!submit(n))continue;
   if(options.diagnostics&&screen==PLAY){
    frames++;uint32_t now=getsysvar_time();
    if(now-report>=120){fps10=(unsigned)((uint32_t)frames*1200/(now-report));diag_report(fps10);frames=0;report=now;}
@@ -472,7 +476,9 @@ static void run_interactive(void){
 int main(int argc,char **argv){
  int parsed=options_parse(argc,argv);if(parsed)return parsed<0?1:0;
  startup_config=options;
- vdp_mode(129);vdp_set_pixel_coordinates();vdp_cursor_enable(false);
+ bool synced=false;
+ av_vdp_init(&transport);
+ if(!av_vdp_enter(&transport))goto leave;
  vdp_define_colour(0,255,0,0,0);vdp_define_colour(1,255,170,170,170);vdp_define_colour(2,255,255,255,255);vdp_define_colour(3,255,255,0,0);
  init();init_ufo();init_hud_ship();vectorfont_init();
  if(options.sound){
@@ -490,21 +496,31 @@ int main(int argc,char **argv){
  }else
 #endif
   run_interactive();
+ /* A failed setup fence is sticky. Do not retry it or start reporting. */
+ if(transport.status!=AV_VDP_OK)goto leave;
  if(options.sound){ufo_audio_stop();sound_shutdown();vdp_audio_disable_channel(4);vdp_audio_disable_channel(5);vdp_audio_disable_channel(6);}
 #ifdef AGONOIDS_DEVELOPMENT
  if(benchmark_config.profile){
-  if(report)mos_puts((const char*)cmd,report,0);
+  if(report&&!submit(report)){result.status=BENCH_RESULT_TEXT;report=0;}
   /* Only now is the packet buffer free, including on the error paths. */
   if(benchmark_request.directory)benchmark_save(&result,&env,HIT_KERNEL,&file,cmd,sizeof cmd);
   else file.status=AV_CSV_DISABLED;
   if(report)while(vdp_getKeyCode()!=27){}
  }
 #endif
- fence();
- for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);
- for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);
- vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);
- vectorfont_shutdown();vdp_mode(0);vdp_cursor_enable(true);
+ synced=av_vdp_pixel(&transport,true);
+ if(synced){
+  for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);
+  for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);
+  vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);
+  vectorfont_shutdown();
+ }
+leave:
+ /* Leave attempts text mode even after a timeout and preserves its cause. */
+ if(!av_vdp_leave(&transport)||!synced){
+  puts(transport.status==AV_VDP_TIMEOUT?"AGONOIDS: VDP timeout":"AGONOIDS: VDP error");
+  return 2;
+ }
 #ifdef AGONOIDS_DEVELOPMENT
  if(benchmark_config.profile)return benchmark_exit(result.status,&file);
 #endif

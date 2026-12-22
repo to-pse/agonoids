@@ -39,7 +39,7 @@ endif
 
 AGONVEC_DIR ?= ../agonvec
 # cli and scorecodec both select the existing decimal parser.
-override AGONVEC_MODULES := cli clock config input mos_env scorecodec scores scorestore
+override AGONVEC_MODULES := cli clock config input mos_env scorecodec scores scorestore vdp
 ifeq ($(BUILD),development)
 override AGONVEC_MODULES += benchmark_csv
 endif
@@ -92,7 +92,9 @@ $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.asm
 
 $(OBJDIR)/main.o: private CFLAGS += $(HIT_FLAG)
 $(OBJDIR)/main.o: include/hit.h $(AV_HEADERS)/input.h $(AV_HEADERS)/mos_input.h
-$(OBJDIR)/main.o $(OBJDIR)/agonvec/clock.o: $(AV_HEADERS)/clock.h
+$(OBJDIR)/main.o $(OBJDIR)/agonvec/clock.o $(OBJDIR)/agonvec/vdp.o: $(AV_HEADERS)/clock.h
+$(OBJDIR)/main.o $(OBJDIR)/agonvec/vdp.o: $(AV_HEADERS)/vdp.h
+$(OBJDIR)/agonvec/vdp.o: $(AV_HEADERS)/mos_clock.h
 $(OPTIONS_OBJS): include/options.h include/autopilot.h include/version.h
 ifeq ($(BUILD),development)
 CFLAGS += -DAGONOIDS_DEVELOPMENT
@@ -111,7 +113,7 @@ $(OBJDIR)/benchmark.o: private override CFLAGS += $(BENCH_FLAGS)
 # full dependency closure, including implicit modules, headers and link inputs.
 AV_INPUTS := mk/agonvec.mk tools/report_build.py $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES)) \
   src/mos_lookup.h src/csv_mos.h src/csv_wide.h src/scorecodec_internal.h \
-  $(addprefix include/agonvec/,$(addsuffix .h,$(AGONVEC_SELECTED) env benchmark_run mos_input version))
+  $(addprefix include/agonvec/,$(addsuffix .h,$(AGONVEC_SELECTED) env benchmark_run mos_clock mos_input version))
 GAME_INPUTS := Makefile scripts/benchmark_build.py $(wildcard include/*.h) \
   $(addprefix src/,$(patsubst %.o,%.c,$(filter-out hit_adl.o,$(GAME_OBJS)))) \
   $(if $(filter hit_adl.o,$(GAME_OBJS)),src/hit_adl.asm)

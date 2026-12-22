@@ -4,18 +4,11 @@
 import ctypes as ct
 from itertools import cycle
 import re
-from game_trace import HIT, HOOK, load_game, run_game, script_args
+from game_trace import HIT, HOOK, called, load_game, run_game, script_args
 from cpu import ram, read, word
 
 CLOCK = ct.CFUNCTYPE(ct.c_uint32)
 SWAP = b'\x17\x00\xc3'
-
-
-def called(pc, sp):
-    # CEmu may prefetch the next symbol after RET. Check both the ADL
-    # CALL opcode and its 24-bit target at the stacked return address.
-    ret = read(sp)
-    return 4 <= ret < len(ram) and ram[ret-4] == 0xcd and read(ret-3) == pc
 
 
 def check_prefetch():
@@ -26,6 +19,10 @@ def check_prefetch():
         ram[ret-4:ret] = b'\xcd' + word(target)
         ram[sp:sp+3] = word(ret)
         assert called(play, sp) == (target == play)
+    ram[ret-4] = 0xc4  # CALL NZ in the I10a DONE path
+    assert called(play, sp)
+    ram[ret-4] = 0xc3  # JP does not stack a return address
+    assert not called(play, sp)
 
 
 def state_hash(addr,ticks,ends):

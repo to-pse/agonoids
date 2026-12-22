@@ -48,19 +48,31 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
             ram[pc:pc+3] = bytes([0x3e, 0, 0xc9])
     for name in ('puts', 'fputs'):
         ram[addr[name]] = 0xc9
-    if fault in ('PACKET', 'RESULT_TEXT'):
-        pc = addr['render' if fault == 'PACKET' else 'benchmark_report']
-        ram[pc:pc+5] = b'\x21\0\0\0\xc9'  # LD HL,0; RET
+    if fault in ('PACKET', 'OVERSIZE', 'RESULT_TEXT'):
+        pc = addr['benchmark_report' if fault == 'RESULT_TEXT' else 'render']
+        ram[pc:pc+5] = b'\x21' + word(4097 if fault == 'OVERSIZE' else 0) + b'\xc9'
     entries = {pc: name for name, pc in addr.items() if
                name in controls or name.startswith(('ffs_', 'mos_f', 'rt_ffs_', 'av_csv_', 'av_report_', 'av_score')) or
                name in ('hs_load', 'hs_insert', 'av_mos_lookup_readvar', 'benchmark_save',
                         'av_benchmark_csv_save', 'puts', 'fputs')}
+
+    submissions = []
+    if 'av_vdp_send' in addr:
+        entries[addr['av_vdp_send']] = 'av_vdp_send'
 
     @PROBE
     def probe(pc, sp, cycles):
         if not called(pc, sp):
             return
         name = entries[pc]
+        if name == 'av_vdp_send':
+            if read(sp+6) != cmd:  # av_vdp_enter sends its own mode block
+                return
+            submissions.append((read(sp+6), read(sp+9)))
+            if (fault == 'REJECT_FRAME' and not packets) or (fault == 'REJECT_DONE' and packets):
+                # Exercise the actual local rejection, before mos_puts.
+                ram[sp+6:sp+9] = word(0)
+            return
         calls.append((name, clocks, len(packets)))
         if name == 'ffs_stat':
             info = read(sp+3)
@@ -113,6 +125,11 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
     if samples is not None:
         assert clocks == len(samples), (clocks, samples)
     assert all(p == cmd and packet.endswith(b'\x17\0\xc3') for _, p, packet in packets)
+    if 'av_vdp_send' in addr:
+        rejected = fault in ('REJECT_FRAME', 'REJECT_DONE')
+        assert len(submissions) == len(packets) + rejected
+        assert all(p == cmd and 0 < n <= 4096 for p, n in submissions)
+        assert submissions[:len(packets)] == [(p, len(data)) for _, p, data in packets]
     assert not any(name in ('hs_load', 'hs_insert') or name.startswith('av_score') for name, _, _ in calls)
     assert not any(name in controls for name, _, _ in calls)
     # Environment validation can use the token writer before the first tick.
@@ -228,13 +245,15 @@ def edge_cases():
         if not frames:
             assert not r['fps'] and not r['fps_min'] and not r['fps_max']
     for budget, controller in [(1, 'COMPLETE'), (2, 'FAILED')]:
-        packets, r, *_ = capture([f'--benchmark={budget}'], fault='PACKET')
-        assert not packets and r['ao_controller'] == controller and r['steps'] == '1'
-        assert r['status'] == r['run_status'] == 'ERR' and r['reason'] == r['run_reason'] == 'PACKET'
-        assert not r['end_hash_kind'] and not r['end_hash']
-    packets, r, *_ = capture(['--benchmark=1'], fault='RESULT_TEXT')
-    assert len(packets) == 1 and r['status'] == 'OK' and r['end_hash'] == one[1]['end_hash']
-    assert r['run_status'] == 'ERR' and r['run_reason'] == 'RESULT_TEXT'
+        for fault in ('PACKET', 'OVERSIZE', 'REJECT_FRAME'):
+            packets, r, *_ = capture([f'--benchmark={budget}'], fault=fault, samples=[0, 2])
+            assert not packets and r['ao_controller'] == controller and r['steps'] == '1'
+            assert r['status'] == r['run_status'] == 'ERR' and r['reason'] == r['run_reason'] == 'PACKET'
+            assert not r['end_hash_kind'] and not r['end_hash']
+    for fault in ('RESULT_TEXT', 'REJECT_DONE'):
+        packets, r, *_ = capture(['--benchmark=1'], fault=fault, samples=[0, 2, 2])
+        assert len(packets) == 1 and r['status'] == 'OK' and r['end_hash'] == one[1]['end_hash']
+        assert r['run_status'] == 'ERR' and r['run_reason'] == 'RESULT_TEXT'
     bad = capture(['--benchmark=1'], fault='SHORT_WRITE')
     assert bad[0] == one[0] and bad[3] == one[3][:-1]
     assert bad[2].startswith('Benchmark OK\nCSV ERR SHORT_WRITE ')

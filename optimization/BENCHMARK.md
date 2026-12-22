@@ -97,11 +97,13 @@ All odd bins were zero. Counts sum to frames. Weighted totals match elapsed MOS 
 
 ## Timing and interpretation
 
-[run_benchmark](../src/main.c#L371-L403) enters gameplay directly. The timer starts after setup and the VDP fence. Every two MOS ticks one normal `play_tick` is due. At most eight updates precede a frame; excess backlog is dropped. The AGONVEC controller gates each update and counts it only after completion. After a game over the next update starts a fresh game with the same options and seed, without the menu delay. A loss on the last tick stays in the final state. Counters span restarts.
+[run_benchmark](../src/main.c#L421-L448) enters gameplay directly. The timer starts after setup and a successful VDP fence. Every two MOS ticks one normal `play_tick` is due. At most eight updates precede a frame; excess backlog is dropped. The AGONVEC controller gates each update and counts it only after completion. After a game over the next update starts a fresh game with the same options and seed, without the menu delay. A loss on the last tick stays in the final state. Counters span restarts.
 
 Each normal double-buffered gameplay packet contains the HUD and swap. `mos_puts` returns before the timestamp; the VDP may still be busy. Elapsed time ends at the last such timestamp. Unsigned subtraction tolerates timer wrap for runs shorter than 2³² ticks. Histogram bins count intervals between these timestamps, starting at the timer start, including waits, catch-up, rendering and transmission. Bins 0–15 are individual ticks, `16+` includes everything longer. Two returns may have the same timestamp.
 
-`COMPLETE` ends step counting. A detected output error still invalidates the run and suppresses `DONE`, even after the last step. Packet length and report truncation can be checked locally; `mos_puts` and the flush/pixel-query fences return no delivery status. The exit fence remains outside timing. Neither per-frame processing nor visible swaps are confirmed.
+`COMPLETE` ends step counting. A rejected frame still invalidates the run and suppresses `DONE`, even after the last step. A rejected results page gives `RESULT_TEXT` without changing the completed measurement. `av_vdp_send` checks its input; `mos_puts` supplies no delivery status. Neither per-frame processing nor visible swaps are confirmed.
+
+Both flush/point fences are outside timing. A setup timeout prevents measurement and export. An exit timeout can occur after export; it aborts shutdown without freeing unconfirmed drawing programs. In either case the game attempts text mode once and returns 2 (`Abort` in the Addon startup).
 
 The [Mode 129 calibration](../HANDOVER.md#empirical-performance-results) measured about 50 seconds per 6,000 MOS ticks on Console8 versus 53.9 on the emulator. Rates here assume 120 ticks/s. To recalibrate, measure a long interval against an independent clock and use `frames × measured_frequency / ticks`. The reported values already include the 120 factor. They measure submissions, not scanout.
 
