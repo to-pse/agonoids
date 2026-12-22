@@ -31,6 +31,20 @@ ifneq ($(HIT),adl)
 OBJS := $(filter-out $(OBJDIR)/hit_adl.o,$(OBJS))
 $(OBJDIR)/main.o: CFLAGS += $(HIT_FLAG)
 endif
+
+# The SDK scans only src/ and has already expanded the link prerequisites.
+AGONVEC_DIR ?= ../agonvec
+override AGONVEC_MODULES := decimal
+include $(AGONVEC_DIR)/mk/agonvec.mk
+AGONVEC_OBJS := $(patsubst $(AGONVEC_ROOT)/src/%.c,$(OBJDIR)/agonvec/%.o,$(AGONVEC_SOURCES))
+OBJS += $(AGONVEC_OBJS)
+$(LINKBINARY): $(AGONVEC_OBJS)
+$(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
+$(OBJDIR)/highscore.o $(AGONVEC_OBJS): $(AGONVEC_ROOT)/include/agonvec/decimal.h
+$(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.c
+	@mkdir -p $(dir $@)
+	$(V)$(CC) $(CFLAGS) $< -c -o $@
+
 $(OBJDIR)/main.o $(OBJDIR)/options.o $(OBJDIR)/benchmark.o: include/options.h include/autopilot.h include/version.h Makefile
 $(OBJDIR)/main.o: include/hit.h include/benchmark.h
 $(OBJDIR)/benchmark.o: include/benchmark.h include/textformat.h

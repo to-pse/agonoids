@@ -3,11 +3,11 @@
  */
 
 #include <agon/mos.h>
+#include <agonvec/decimal.h>
 #include "../include/highscore.h"
 #include <stdio.h>
 #include "../include/textformat.h"
 #include <string.h>
-#include <stdlib.h>
 Highscore highscores[HS_COUNT];
 const char initials_charset[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-!?*&";
 const unsigned initials_charset_count = sizeof initials_charset - 1;
@@ -19,11 +19,10 @@ static int read_scores(const char *path){
  if(!f)return 0;
  if(!fgets(line,sizeof line,f)||strcmp(line,"AGONOIDS-HIGHSCORES-1\n"))ok=0;
  while(ok&&fgets(line,sizeof line,f)){
-  char *end; unsigned long s;
-  if(n>=HS_COUNT||strlen(line)<6||line[3]!=','||!strchr(line,'\n')){ok=0;break;}
+  size_t len=strlen(line); uint32_t s;
+  if(n>=HS_COUNT||len<6||line[3]!=','||line[len-1]!='\n'){ok=0;break;}
   for(int i=0;i<3;i++)if(!strchr(initials_charset,line[i]))ok=0;
-  if(line[4]<'0'||line[4]>'9'){ok=0;break;}
-  s=strtoul(line+4,&end,10); if(*end!='\n'||!s||(n&&s>tmp[n-1].score)){ok=0;break;}
+  if(!av_decimal_u32(line+4,len-5,1,UINT32_MAX,&s)||(n&&s>tmp[n-1].score)){ok=0;break;}
   memcpy(tmp[n].name,line,3);tmp[n].score=s;n++;
  }
  if(ferror(f))ok=0;fclose(f);if(ok)memcpy(highscores,tmp,sizeof tmp);return ok;
