@@ -18,7 +18,7 @@ Download `agonoids-0.2.1.zip` and its `.sha256` file from [GitHub Releases](http
 
 ## Build and play
 
-Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.1, `c32f297`) and `../agonruntime-addon` (0.1.2, `8de1eab`). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`. Development also requires Python 3 for the build manifest.
+Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.1, `c32f297`) and `../agonruntime-addon` (0.1.3, `2cc26d4`). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`. Development also requires Python 3 for the build manifest.
 
 | Build | Binary | Objects | Benchmark |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.1, `c32f297`) and `../
 
 Maps are beside the binaries. Switch profiles without cleaning. `make clean` and `make BUILD=development clean` remove the respective output trees. Clean both after changing toolchain or library revisions.
 
-Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, fire shoots, down hyperspace. Escape exits. Fire on either joystick selects that port; arrow keys and Space also support keyboard-only play. Space starts the game and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
+Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, Fire 1 shoots, down hyperspace. Escape exits. On the title or high-score screen, press Fire 1 to select that port and start. Port 1 is the default and wins simultaneous presses. The other joystick is ignored during play. Fire 2 is unused. Arrow keys and Space work alongside the selected joystick. Space starts without switching ports, fires and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
 
 On MOS 3.0+, `--aspect=4:3` or `--aspect=16:9` overrides `AgonVec$Aspect` (default `4:3`). Benchmarks skip this environment variable. The setting is recorded at startup; **rendering remains 640×480 in 4:3** even when 16:9 is selected.
 

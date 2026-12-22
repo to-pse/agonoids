@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <agonvec/clock.h>
+#include <agonvec/mos_input.h>
 #include "../include/options.h"
 #ifdef AGONOIDS_DEVELOPMENT
 #include "../include/benchmark.h"
@@ -18,7 +19,6 @@
 #include "../include/highscore.h"
 #include <agon/mos.h>
 #include <agon/vdp.h>
-#include <agon/joystick.h>
 #include "../include/sound.h"
 #define BASE 5000
 #define SHIP 5010
@@ -272,16 +272,14 @@ static void title_init(void){
 #define INITIALS_TIMEOUT (15u * 60u)
 static char initials[4]="AAA";
 static unsigned previous, repeat_dir;
-static unsigned active_port=1, previous_fire;
-static unsigned fire_ports(uint16_t j){return (joystick1_BUTTON1(j)?1:0)|(joystick2_BUTTON1(j)?2:0);}
-/* Port 2 occupies the even bits; normalize to the port 1 layout. */
-static uint16_t selected_joystick(uint16_t j){return active_port==2?(uint16_t)((j<<1)|0x5555u):j;}
-static unsigned buttons(uint16_t j){return (joystick1_UP(j)?1:0)|(joystick1_DOWN(j)?2:0)|(joystick1_LEFT(j)?4:0)|(joystick1_RIGHT(j)?8:0)|(joystick1_BUTTON1(j)?16:0);}
-/* MOS keyboard bitmap: BBC INKEY numbers minus one, not ASCII. */
-static unsigned keyboard_buttons(void){
- unsigned a=vdp_getKeyMap(3), b=vdp_getKeyMap(5), c=vdp_getKeyMap(7);
- unsigned d=vdp_getKeyMap(12), e=vdp_getKeyMap(15);
- return ((c&2)?1:0)|((b&2)?2:0)|((a&2)?4:0)|((e&2)?8:0)|((d&4)?16:0);
+static unsigned active_port=AV_JOY_1, previous_fire;
+/* Keep the three start edges independent, even when another fire is held. */
+static unsigned start_buttons(const av_input_sample *s){
+ return ((s->joy1&AV_INPUT_FIRE1)?1:0)|((s->joy2&AV_INPUT_FIRE1)?2:0)|((s->keys&AV_INPUT_FIRE1)?4:0);
+}
+static unsigned game_buttons(const av_input_sample *s){
+ /* Up and down are independent actions. Fire 2 has no game binding. */
+ return av_input_union(s,active_port)&(AV_INPUT_DIRECTIONS|AV_INPUT_FIRE1);
 }
 static void enter(int state){if(screen==SCORES&&state!=SCORES)highlight_rank=-1;if(state!=PLAY){ufo_audio_stop();if(options.sound){sound_thrust_stop(0);sound_pulse_stop();}}if(state==PLAY)diag_reset();if(state==TITLE)title_init();screen=state;age=0;repeat_age=0;repeat_dir=0;}
 static void start_game(bool restore){if(restore)options=startup_config;newgame();save_failed=0;enter(PLAY);}
@@ -295,19 +293,22 @@ static void play_tick(unsigned b){
  if(options.sound){if(over||hyper_ticks)sound_thrust_stop(0);else sound_thrust(0,ships[0].thrust);}
  if(over)enter(GAMEOVER);
 }
-static void arcade_tick(uint16_t j){unsigned keys=keyboard_buttons();unsigned fire=fire_ports(j)|((keys&16)?4:0),fire_edge=fire&~previous_fire;previous_fire=fire;
- if(screen==TITLE||screen==SCORES){if(fire_edge&3)active_port=(fire_edge&1)?1:2;}
- j=selected_joystick(j);unsigned b=buttons(j)|keys,edge=b&~previous;previous=b;age++;
+static void arcade_tick(const volatile uint8_t *map){
+ av_input_sample sample;
+ av_mos_input_read(&sample,map);
+ unsigned fire=start_buttons(&sample),fire_edge=fire&~previous_fire;previous_fire=fire;
+ if(screen==TITLE||screen==SCORES){if(fire_edge&3)active_port=(fire_edge&1)?AV_JOY_1:AV_JOY_2;}
+ unsigned b=game_buttons(&sample),edge=b&~previous;previous=b;age++;
  /* BBC INKEY A = -66: bitmap index 65, byte 8, bit 1. */
- bool a_down=(vdp_getKeyMap(8)&2)!=0;
+ bool a_down=(map[8]&2)!=0;
  if(screen==PLAY&&a_down&&!auto_key_down){options.auto_mode=(AutoMode)((options.auto_mode+1)%4);if(options.auto_mode!=AUTO_OFF)auto_used=true;auto_set_timing(&autopilot,options.auto_timing);}
  auto_key_down=a_down;
  /* BBC INKEY T = -36: bitmap index 35, byte 4, bit 3. */
- bool t_down=(vdp_getKeyMap(4)&8)!=0;
+ bool t_down=(map[4]&8)!=0;
  if(screen==PLAY&&t_down&&!timing_key_down){options.auto_timing=(AutoTiming)((options.auto_timing+1)%3);auto_set_timing(&autopilot,options.auto_timing);}
  timing_key_down=t_down;
  /* BBC INKEY D = -51: bitmap index 50, byte 6, bit 2. */
- bool d_down=(vdp_getKeyMap(6)&4)!=0;
+ bool d_down=(map[6]&4)!=0;
  if(d_down&&!diag_key_down){options.diagnostics=!options.diagnostics;diag_reset();}
  diag_key_down=d_down;
  if(screen==PLAY){play_tick(b);return;}
@@ -429,10 +430,12 @@ static size_t run_benchmark(Benchmark *b){
 #endif
 
 static void run_interactive(void){
+ const volatile uint8_t *map=av_mos_input_init();
  hs_load();
- uint16_t initial_joy=getJoystickButtons();unsigned initial_keys=keyboard_buttons();
- previous=buttons(initial_joy)|initial_keys;previous_fire=fire_ports(initial_joy)|((initial_keys&16)?4:0);
- auto_key_down=(vdp_getKeyMap(8)&2)!=0;timing_key_down=(vdp_getKeyMap(4)&8)!=0;diag_key_down=(vdp_getKeyMap(6)&4)!=0;
+ av_input_sample initial;
+ av_mos_input_read(&initial,map);
+ previous=game_buttons(&initial);previous_fire=start_buttons(&initial);
+ auto_key_down=(map[8]&2)!=0;timing_key_down=(map[4]&8)!=0;diag_key_down=(map[6]&4)!=0;
  if(startup_config.auto_mode!=AUTO_OFF)start_game(true);else enter(TITLE);
  fence();
  GameClock clock;
@@ -440,7 +443,7 @@ static void run_interactive(void){
  while(vdp_getKeyCode()!=27){
   uint8_t steps=due_steps(&clock);
   if(!steps)continue;
-  while(steps--)arcade_tick(getJoystickButtons());
+  while(steps--)arcade_tick(map);
   if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}
   unsigned n=(screen==PLAY||screen==GAMEOVER)?render():menu_render();
   mos_puts((const char*)cmd,n,0);
@@ -456,7 +459,7 @@ int main(int argc,char **argv){
  startup_config=options;
  vdp_mode(129);vdp_set_pixel_coordinates();vdp_cursor_enable(false);
  vdp_define_colour(0,255,0,0,0);vdp_define_colour(1,255,170,170,170);vdp_define_colour(2,255,255,255,255);vdp_define_colour(3,255,255,0,0);
- init();init_ufo();init_hud_ship();vectorfont_init();resetJoysticks();
+ init();init_ufo();init_hud_ship();vectorfont_init();
  if(options.sound){
   sound_init();vdp_audio_enable_channel(4);vdp_audio_enable_channel(5);vdp_audio_enable_channel(6);
   vdp_audio_set_waveform(6,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(4,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(5,VDP_AUDIO_WAVEFORM_SQUARE);

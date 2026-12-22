@@ -9,6 +9,7 @@ import subprocess
 from cpu import cpu, ram, read, word
 
 FRAMES = 1200
+KEYMAP = 0xbc405  # MOS 3.0.2 bitmap, initially clear in the CPU model
 HOOK = ct.CFUNCTYPE(None, ct.c_uint32, ct.c_uint32)
 HIT = ct.CFUNCTYPE(None, ct.c_uint32)
 
@@ -46,8 +47,12 @@ def load_game(variant, image=None):
         ram[pc:pc+3] = b'\x3e\x17\xc9'       # LD A,23 (MOS_UNSUPPORTED); RET
     pc = addr['getJoystickButtons']
     ram[pc:pc+5] = b'\x21\xff\xff\xff\xc9'  # LD HL,-1; RET
-    pc = addr['vdp_getKeyMap']
-    ram[pc:pc+2] = b'\xaf\xc9'              # XOR A; RET
+    if 'mos_getkbmap' in addr:
+        pc = addr['mos_getkbmap']
+        ram[pc:pc+5] = b'\x21' + word(KEYMAP) + b'\xc9'  # LD HL,map; RET
+    if 'vdp_getKeyMap' in addr:             # older comparison images
+        pc = addr['vdp_getKeyMap']
+        ram[pc:pc+2] = b'\xaf\xc9'          # XOR A; RET
     for key,name in [('clock_pc','getsysvar_time'),('key_pc','vdp_getKeyCode'),('puts_pc','mos_puts')]:
         ct.c_uint32.in_dll(cpu,key).value = addr[name]
     return addr,sections,cmd

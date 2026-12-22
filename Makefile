@@ -39,7 +39,7 @@ endif
 
 AGONVEC_DIR ?= ../agonvec
 # cli selects decimal, also used directly by options and highscores.
-override AGONVEC_MODULES := cli clock config mos_env
+override AGONVEC_MODULES := cli clock config input mos_env
 ifeq ($(BUILD),development)
 override AGONVEC_MODULES += benchmark_csv
 endif
@@ -60,8 +60,8 @@ override OBJS := $(addprefix $(OBJDIR)/,$(GAME_OBJS)) $(AGONVEC_OBJS)
 AGONRUNTIME_ADDON_DIR ?= ../agonruntime-addon
 include $(shell agondev-config --makefile)
 include $(AGONRUNTIME_ADDON_DIR)/runtime.mk
-ifneq ($(AGONRUNTIME_ADDON_VERSION),0.1.2)
-$(error AGONRUNTIME-ADDON 0.1.2 required)
+ifneq ($(AGONRUNTIME_ADDON_VERSION),0.1.3)
+$(error AGONRUNTIME-ADDON 0.1.3 required)
 endif
 ifneq ($(shell awk '/^#define AGONVEC_VERSION / {print $$3}' $(AGONVEC_ROOT)/include/agonvec/version.h),"0.1.1")
 $(error AGONVEC 0.1.1 required)
@@ -86,7 +86,7 @@ $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.asm
 	$(V)$(ASM) -march=ez80+full -I $(INCLUDEDIR) $< -o $@
 
 $(OBJDIR)/main.o: private CFLAGS += $(HIT_FLAG)
-$(OBJDIR)/main.o: include/hit.h
+$(OBJDIR)/main.o: include/hit.h $(AV_HEADERS)/input.h $(AV_HEADERS)/mos_input.h
 $(OBJDIR)/main.o $(OBJDIR)/agonvec/clock.o: $(AV_HEADERS)/clock.h
 $(OPTIONS_OBJS): include/options.h include/autopilot.h include/version.h
 ifeq ($(BUILD),development)
@@ -104,7 +104,7 @@ $(OBJDIR)/benchmark.o: private override CFLAGS += $(BENCH_FLAGS)
 # Only a changed header invalidates objects (including flag-only changes).
 AV_INPUTS := mk/agonvec.mk tools/report_build.py $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES)) \
   src/mos_lookup.h src/csv_mos.h src/csv_wide.h \
-  $(addprefix include/agonvec/,$(addsuffix .h,$(AGONVEC_SELECTED) env benchmark_run version))
+  $(addprefix include/agonvec/,$(addsuffix .h,$(AGONVEC_SELECTED) env benchmark_run mos_input version))
 GAME_INPUTS := Makefile scripts/benchmark_build.py $(wildcard include/*.h) \
   $(addprefix src/,$(patsubst %.o,%.c,$(filter-out hit_adl.o,$(GAME_OBJS)))) \
   $(if $(filter hit_adl.o,$(GAME_OBJS)),src/hit_adl.asm)

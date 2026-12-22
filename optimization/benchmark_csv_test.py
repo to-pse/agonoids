@@ -8,7 +8,7 @@ import re
 
 from benchmark_test import CLOCK, called, state_hash
 from cpu import cpu, ram, read, word
-from game_trace import HIT, HOOK, load_game, run_game
+from game_trace import HIT, HOOK, KEYMAP, load_game, run_game
 
 PROBE = ct.CFUNCTYPE(None, ct.c_uint32, ct.c_uint32, ct.c_uint32)
 watch = (ct.c_ubyte * len(ram)).in_dll(cpu, 'watch')
@@ -28,6 +28,12 @@ def decode(data):
 
 def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=None):
     addr, _, cmd = load_game(variant)
+    # All keys and both active-low joysticks pressed. Only the separate
+    # Esc poll may affect a benchmark, even in a manual-control profile.
+    ram[KEYMAP:KEYMAP+16] = b'\xff'*16
+    joy = addr['getJoystickButtons']
+    ram[joy+1:joy+3] = b'\0\0'
+    controls = ('mos_getkbmap', 'av_input_read', 'getJoystickButtons', 'vdp_getKeyMap')
     calls, packets, writes, console, steps = [], [], [], [], []
     buffers = []
     source = cycle(delays)
@@ -46,7 +52,7 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
         pc = addr['render' if fault == 'PACKET' else 'benchmark_report']
         ram[pc:pc+5] = b'\x21\0\0\0\xc9'  # LD HL,0; RET
     entries = {pc: name for name, pc in addr.items() if
-               name.startswith(('ffs_', 'mos_f', 'rt_ffs_', 'av_csv_', 'av_report_')) or
+               name in controls or name.startswith(('ffs_', 'mos_f', 'rt_ffs_', 'av_csv_', 'av_report_')) or
                name in ('hs_load', 'hs_insert', 'av_mos_lookup_readvar', 'benchmark_save',
                         'av_benchmark_csv_save', 'puts', 'fputs')}
 
@@ -108,6 +114,7 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
         assert clocks == len(samples), (clocks, samples)
     assert all(p == cmd and packet.endswith(b'\x17\0\xc3') for _, p, packet in packets)
     assert not any(name in ('hs_load', 'hs_insert') for name, _, _ in calls)
+    assert not any(name in controls for name, _, _ in calls)
     # Environment validation can use the token writer before the first tick.
     # All other CSV and SD work must follow the final tick and pending page.
     for name, at, count in calls:
