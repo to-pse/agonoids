@@ -109,15 +109,47 @@ def check(variant, args, ticks, delays=(2,), abort=False, observe=None, image=No
     return frames,digest,ends,text
 
 
+def check_output_failure(budget):
+    # A bad submission length while ACTIVE or just after COMPLETE must
+    # suppress the DONE page in either case. Replace render only in RAM.
+    addr,_,_ = load_game('adl')
+    pc = addr['render']
+    ram[pc:pc+5] = b'\x21\x00\x00\x00\xc9'  # LD HL,0; RET
+    steps,output = [],[]
+
+    @HIT
+    def tick(sp):
+        steps.append(sp)
+
+    @HOOK
+    def frame(sp, cycles):
+        output.append(sp)
+
+    args = ['agonoids','--benchmark',f'--benchmark-steps={budget}']
+    result = run_game(addr,args,4,frame,tick,addr['play_tick'])
+    assert result & 0xffffff == 1 and len(steps) == 1 and not output
+
+
 if __name__ == '__main__':
     short = check('adl',['agonoids','--benchmark=1'],1)
     assert 'SEED 123    START WAVE 1' in short[3] and 'AUTO FULL/FAST' in short[3]
     assert 'SOUND 0' in short[3] and 'SHORT RUN' in short[3]
+    assert 'PROFILE w1 MODIFIED' in short[3]
+    assert 'PLATFORM unknown / unknown    HOST unknown / unknown' in short[3]
+    assert short == check('adl',['agonoids','--benchmark-steps=1','--benchmark=w10','--benchmark'],1)
+    partial = check('adl',['agonoids','--benchmark=w10','--benchmark-steps=9',
+                           '--aspect=16:9','--diag','--highscore'],9,(18,))
+    assert list(partial[0]) == [8,9] and 'PROFILE w10 MODIFIED' in partial[3]
+    assert 'ASPECT 16:9 (RENDER 4:3)' in partial[3]
+    for budget in (1,2):
+        check_output_failure(budget)
     check('ref',['agonoids','--benchmark=1000000'],1000000,abort=True)
+    check('adl',['agonoids','--benchmark','--benchmark-steps=1000000'],1000000,abort=True)
     args = ['agonoids','--auto=off','--sound','--seed=123','--benchmark=3600',
             '--auto-timing=slow','--lives=1','--start-wave=10','--highscore','--diag']
     manual = check('adl',args,3600)
     assert manual[2] >= 1 and 'AUTO OFF/SLOW' in manual[3] and 'SOUND 1' in manual[3]
+    assert manual[1] == 'EE70E643' and 'PROFILE w1 MODIFIED' in manual[3]
     for seed,wave in [(123,1),(4242,10)]:
         args = script_args(seed,wave,'b')
         assert '--benchmark=3600' in args
@@ -129,4 +161,9 @@ if __name__ == '__main__':
             for i,packet in run[0].items():
                 assert ref[0][i] == packet, (variant,seed,wave,i,len(packet),len(ref[0][i]))
             assert run[1:3] == ref[1:3], (run[1:3],ref[1:3])
+            if variant == 'adl':
+                named = check('adl',['agonoids',f'--benchmark=w{wave}'],3600,delays)
+                assert named[:3] == run[:3]
+                assert f'PROFILE w{wave} REFERENCE' in named[3]
+                assert ('PROFILE w1 REFERENCE' if wave == 1 else 'PROFILE w1 MODIFIED') in run[3]
     print('PASS: benchmark ticks, restarts, ESC, packets, hashes, clock wrap, FPS and histogram')

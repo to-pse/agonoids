@@ -13,27 +13,40 @@
 GameOptions options={false,true,true,true,false,true,true,1,3,12345,AUTO_OFF,AUTO_RELAXED};
 av_config resolved_config;
 #ifdef AGONOIDS_DEVELOPMENT
-unsigned benchmark_ticks;
+av_benchmark_result benchmark_config;
+/* Profile IDs are the starting waves. */
+static const av_benchmark_profile profiles[]={
+ {"w1",1,3600,123,true,AV_BENCHMARK_STEPS|AV_BENCHMARK_SEED},
+ {"w10",10,3600,4242,true,AV_BENCHMARK_STEPS|AV_BENCHMARK_SEED},
+ {0}
+};
 #endif
 
 typedef struct {
  GameOptions game;
  bool practice;
 #ifdef AGONOIDS_DEVELOPMENT
- unsigned ticks;
+ av_benchmark_cli request;
+ bool legacy,sound_set,mode_set,timing_set,wave_set;
 #endif
 } ParsedOptions;
 
-#define FLAG(handler,field,enabled) \
+#define FLAG(handler,field,enabled,mark) \
  static av_cli_status handler(av_cli_args *args,void *ctx,const char *value){ \
   (void)args; (void)value; \
-  ((ParsedOptions *)ctx)->game.field=enabled; \
+  ParsedOptions *p=ctx; \
+  p->game.field=enabled; mark; \
   return AV_CLI_OK; \
  }
-#define SWITCH(field) FLAG(enable_##field,field,true) FLAG(disable_##field,field,false)
+#define SWITCH(field) FLAG(enable_##field,field,true,) FLAG(disable_##field,field,false,)
 SWITCH(diagnostics)
 SWITCH(damping)
+#ifdef AGONOIDS_DEVELOPMENT
+FLAG(enable_sound,sound,true,p->sound_set=true)
+FLAG(disable_sound,sound,false,p->sound_set=true)
+#else
 SWITCH(sound)
+#endif
 SWITCH(ufo)
 SWITCH(hyperspace)
 SWITCH(highscore)
@@ -48,6 +61,9 @@ static av_cli_status auto_mode(av_cli_args *args,void *ctx,const char *value){
  else if(!strcmp(value,"fire"))p->game.auto_mode=AUTO_FIRE;
  else if(!strcmp(value,"full"))p->game.auto_mode=AUTO_FULL;
  else return AV_CLI_INVALID;
+#ifdef AGONOIDS_DEVELOPMENT
+ p->mode_set=true;
+#endif
  return AV_CLI_OK;
 }
 
@@ -58,6 +74,9 @@ static av_cli_status auto_timing(av_cli_args *args,void *ctx,const char *value){
  else if(!strcmp(value,"relaxed"))p->game.auto_timing=AUTO_RELAXED;
  else if(!strcmp(value,"slow"))p->game.auto_timing=AUTO_SLOW;
  else return AV_CLI_INVALID;
+#ifdef AGONOIDS_DEVELOPMENT
+ p->timing_set=true;
+#endif
  return AV_CLI_OK;
 }
 
@@ -72,6 +91,9 @@ static av_cli_status practice_number(ParsedOptions *p,const char *value,unsigned
 static av_cli_status start_wave(av_cli_args *args,void *ctx,const char *value){
  (void)args;
  ParsedOptions *p=ctx;
+#ifdef AGONOIDS_DEVELOPMENT
+ p->wave_set=true;
+#endif
  return practice_number(p,value,999,&p->game.start_wave);
 }
 
@@ -82,10 +104,46 @@ static av_cli_status lives(av_cli_args *args,void *ctx,const char *value){
 }
 
 #ifdef AGONOIDS_DEVELOPMENT
-static av_cli_status benchmark(av_cli_args *args,void *ctx,const char *value){
- (void)args;
+/* Keep frames * 1200 in range. Check every occurrence, even if superseded. */
+static av_cli_status budget(av_cli_args *args,ParsedOptions *p,const char *value){
+ av_cli_status status=av_cli_benchmark_steps.apply(args,&p->request,value);
+ return p->request.steps>1000000 ? AV_CLI_INVALID : status;
+}
+
+static av_cli_status benchmark_steps(av_cli_args *args,void *ctx,const char *value){
  ParsedOptions *p=ctx;
- return practice_number(p,value,1000000,&p->ticks);
+ return p->legacy ? AV_CLI_INVALID : budget(args,p,value);
+}
+
+static av_cli_status benchmark(av_cli_args *args,void *ctx,const char *value){
+ ParsedOptions *p=ctx;
+ /* Reserve digit-leading arguments for legacy decimal budgets. Never mix
+  * this shorthand with a profile selector or a separate step override. */
+ if(value && *value>='0' && *value<='9'){
+  if(!p->legacy && (p->request.requested||p->request.steps))return AV_CLI_INVALID;
+  p->legacy=true;
+  p->request.requested=true;
+  return budget(args,p,value);
+ }
+ if(p->legacy)return AV_CLI_INVALID;
+ return av_cli_benchmark.apply(args,&p->request,value);
+}
+
+static void benchmark_defaults(ParsedOptions *p,av_benchmark_result *result){
+ GameOptions *g=&p->game;
+ if(!p->wave_set)g->start_wave=result->profile->id;
+ if(!p->mode_set)g->auto_mode=AUTO_FULL;
+ if(!p->timing_set)g->auto_timing=AUTO_FAST;
+ if(!p->sound_set)g->sound=false;
+ g->seed=result->seed;
+ g->seed_set=true;
+ g->diagnostics=g->highscore=false;
+ if(resolved_config.aspect.value!=AV_ASPECT_4_3||
+    g->start_wave!=result->profile->id||g->lives!=3||g->auto_mode!=AUTO_FULL||
+    g->auto_timing!=AUTO_FAST||g->sound||!g->ufo||!g->damping||!g->hyperspace){
+  result->modified=true;
+  result->reference=false;
+ }
 }
 #endif
 
@@ -102,7 +160,8 @@ static const av_cli_option *const descriptors[]={
  &(const av_cli_option){"start-wave","N","1..999",start_wave},
  &(const av_cli_option){"lives","N","1..99",lives},
 #ifdef AGONOIDS_DEVELOPMENT
- &(const av_cli_option){"benchmark","N","1..1000000",benchmark},
+ &(const av_cli_option){"benchmark",AV_CLI_OPTIONAL("NAME|N"),"",benchmark},
+ &(const av_cli_option){"benchmark-steps","N","1..1000000",benchmark_steps},
 #endif
  NULL
 };
@@ -110,14 +169,6 @@ static const av_cli_option *const descriptors[]={
 
 int options_parse(int argc,char **argv){
  ParsedOptions parsed={.game=options};
-#ifdef AGONOIDS_DEVELOPMENT
- /* Select defaults only. The descriptor validates every budget in order. */
- for(int i=1;i<argc;i++)if(!strncmp(argv[i],"--benchmark=",12)){
-  parsed.game.seed=123;parsed.game.seed_set=true;
-  parsed.game.auto_mode=AUTO_FULL;parsed.game.auto_timing=AUTO_FAST;parsed.game.sound=false;
-  break;
- }
-#endif
  av_cli_args args;
  av_cli_status status=av_cli_parse(&args,argc,argv,descriptors,&parsed);
  if(status==AV_CLI_HELP){
@@ -128,7 +179,9 @@ int options_parse(int argc,char **argv){
        "--auto=off|evade|fire|full [off]\n--auto-timing=fast|relaxed|slow [relaxed]\n"
        "--seed=N          1..65535\n--start-wave=N    1..999\n--lives=N         1..99\n"
 #ifdef AGONOIDS_DEVELOPMENT
-       "--benchmark=N     1..1000000 ticks [seed 123, full/fast, silent]\n"
+       "--benchmark[=w1|w10]  3600 steps, full/fast, silent [w1]\n"
+       "--benchmark-steps=N   1..1000000, requires a benchmark\n"
+       "--benchmark=N         legacy w1 budget; do not mix forms\n"
        "Seed, wave, lives or benchmark disables highscore saving."
 #else
        "Seed, wave or lives disables highscore saving."
@@ -143,9 +196,17 @@ int options_parse(int argc,char **argv){
  }
  const av_config_profile *profile=NULL;
 #ifdef AGONOIDS_DEVELOPMENT
+ av_benchmark_result result;
+ av_benchmark_status resolved=av_benchmark_resolve(&result,profiles,&parsed.request,&args);
+ if(resolved!=AV_BENCHMARK_OK){
+  puts(resolved==AV_BENCHMARK_NOT_REQUESTED ? "--benchmark-steps requires --benchmark"
+                                           : "Invalid benchmark profile");
+  puts("Use --help");
+  return -1;
+ }
  /* Even an unlocked profile skips the aspect environment, but not metadata. */
  static const av_config_profile benchmark_profile={AV_ASPECT_UNSET};
- if(parsed.ticks)profile=&benchmark_profile;
+ if(result.profile)profile=&benchmark_profile;
 #endif
  if(av_config_resolve(&resolved_config,&args.config,profile,av_mos_env_read,NULL)!=AV_CONFIG_OK){
   puts("Invalid configuration");
@@ -157,8 +218,8 @@ int options_parse(int argc,char **argv){
  }
  if(args.seed||parsed.practice)parsed.game.highscore=false;
 #ifdef AGONOIDS_DEVELOPMENT
- if(parsed.ticks)parsed.game.diagnostics=false;
- benchmark_ticks=parsed.ticks;
+ if(result.profile)benchmark_defaults(&parsed,&result);
+ benchmark_config=result;
 #endif
  options=parsed.game;
  return 0;

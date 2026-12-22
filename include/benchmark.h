@@ -5,11 +5,13 @@
 #define AGONOIDS_BENCHMARK_H
 #include <stdint.h>
 #include <stddef.h>
+#include <agonvec/benchmark_run.h>
 
 enum { BENCH_OVERFLOW = 16, BENCH_HZ = 120 };
 typedef struct {
     uint32_t start, last, window_start;
-    unsigned ticks, frames, game_overs;
+    av_benchmark_run run;
+    unsigned frames, game_overs;
     unsigned histogram[BENCH_OVERFLOW+1];
     unsigned window_frames, windows, min10, max10;
 } Benchmark;

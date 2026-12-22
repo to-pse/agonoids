@@ -63,14 +63,16 @@ A non-OFF startup mode skips the title and restarts automatically after the two-
 
 ## Fixed-tick benchmark
 
-Use `bin-development/agonoids.bin` for this test. Release rejects `--benchmark=N`. After `LOAD /agonoids.bin`, choose one MOS command:
+Copy `bin-development/agonoids.bin` to the SD root and choose one MOS command. Release rejects all benchmark options.
 
-| Scenario | Command | Expected state hash |
-|---|---|---|
-| Wave 1 | `RUN . --benchmark=3600` | `10A1CA66` |
-| Wave 10 | `RUN . --benchmark=3600 --seed=4242 --start-wave=10` | `1B78125C` |
+| Scenario | Profile | Equivalent legacy run | Expected state hash |
+|---|---|---|---|
+| Wave 1 | `RUNBIN /agonoids.bin --benchmark=w1` | `RUNBIN /agonoids.bin --benchmark=3600` | `10A1CA66` |
+| Wave 10 | `RUNBIN /agonoids.bin --benchmark=w10` | `RUNBIN /agonoids.bin --benchmark=3600 --seed=4242 --start-wave=10` | `1B78125C` |
 
-`--benchmark=N` runs 1–1,000,000 simulation ticks with normal double buffering, then holds the results page until Escape. Escape also cancels a running test. Defaults: seed 123, wave 1, three lives, FULL/FAST, sound off. Override with `--seed`, `--start-wave`, `--lives`, `--auto`, `--auto-timing` or `--sound`. Only Escape is read during a benchmark. Live diagnostics and high scores are disabled. Compare hashes for identical settings; the number of submitted frames may differ.
+`--benchmark` selects `w1` (seed 123); `w10` uses seed 4242. Both run 3,600 simulation steps with three lives, FULL/FAST and sound off. Use `--benchmark-steps=N` to change the budget (1–1,000,000). Legacy `--benchmark=N` sets a `w1` budget and cannot be mixed with profile or step options. The legacy wave-10 command therefore shows `w1 MODIFIED` with the same simulation as `w10 REFERENCE`.
+
+Explicit game options override defaults in any order. Live diagnostics and high scores are disabled. Escape cancels a run or closes its results page. Compare hashes for identical settings; the number of submitted frames may differ.
 
 See the [performance summary](optimization/STATUS.md) for all three stages and the [Console8 benchmark protocol](optimization/BENCHMARK.md) for timing and state hashes. The [physics](optimization/NATIVE24.md) and [renderer](optimization/RENDERER.md) comparisons each use the same ADL collision kernel in both games.
 

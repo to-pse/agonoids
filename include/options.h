@@ -12,7 +12,8 @@ typedef struct { bool diagnostics,damping,sound,highscore,seed_set,ufo,hyperspac
 extern GameOptions options;
 extern av_config resolved_config; /* Startup snapshot; rendering remains 4:3. */
 #ifdef AGONOIDS_DEVELOPMENT
-extern unsigned benchmark_ticks; /* zero for interactive play */
+#include <agonvec/benchmark.h>
+extern av_benchmark_result benchmark_config; /* NULL profile for interactive play */
 #endif
 int options_parse(int argc,char **argv);
 #endif

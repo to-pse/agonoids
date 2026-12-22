@@ -40,6 +40,9 @@ endif
 AGONVEC_DIR ?= ../agonvec
 # cli selects decimal, also used directly by options and highscores.
 override AGONVEC_MODULES := cli config mos_env
+ifeq ($(BUILD),development)
+override AGONVEC_MODULES += benchmark
+endif
 include $(AGONVEC_DIR)/mk/agonvec.mk
 AGONVEC_OBJS := $(patsubst $(AGONVEC_ROOT)/src/%,$(OBJDIR)/agonvec/%.o,$(basename $(AGONVEC_SOURCES)))
 
@@ -59,7 +62,7 @@ include $(shell agondev-config --makefile)
 include $(AGONRUNTIME_ADDON_DIR)/runtime.mk
 
 $(OBJS): Makefile
-OPTIONS_OBJS := $(filter %/options.o %/main.o %/benchmark.o,$(OBJS))
+OPTIONS_OBJS := $(addprefix $(OBJDIR)/,$(filter options.o main.o benchmark.o,$(GAME_OBJS)))
 AV_HEADERS := $(AGONVEC_ROOT)/include/agonvec
 $(OPTIONS_OBJS) $(OBJDIR)/highscore.o $(AGONVEC_OBJS): CFLAGS += $(AGONVEC_CPPFLAGS)
 $(OPTIONS_OBJS) $(OBJDIR)/agonvec/cli.o $(OBJDIR)/agonvec/config.o: $(AV_HEADERS)/config.h $(AV_HEADERS)/env.h
@@ -81,6 +84,9 @@ $(OBJDIR)/main.o: include/hit.h
 $(OPTIONS_OBJS): include/options.h include/autopilot.h include/version.h
 ifeq ($(BUILD),development)
 CFLAGS += -DAGONOIDS_DEVELOPMENT
+$(OPTIONS_OBJS) $(OBJDIR)/agonvec/benchmark.o: $(addprefix $(AV_HEADERS)/,benchmark.h cli.h config.h env.h)
+$(OBJDIR)/agonvec/benchmark.o: $(AV_HEADERS)/decimal.h
+$(OBJDIR)/main.o $(OBJDIR)/benchmark.o: $(AV_HEADERS)/benchmark_run.h
 $(OBJDIR)/main.o $(OBJDIR)/benchmark.o: include/benchmark.h
 BENCH_OPT := $(lastword $(filter -O%,$(CFLAGS)))
 $(OBJDIR)/benchmark.o: override CFLAGS += -DBENCH_OPT=\"$(BENCH_OPT)\"

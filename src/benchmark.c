@@ -42,6 +42,11 @@ static void rate(TextFormat *t, const char *label, unsigned n) {
 /* One static text page in the existing back buffer; no printf or SD I/O. */
 size_t benchmark_report(const Benchmark *b, const char *kernel, uint32_t hash,
                         uint8_t *buffer, size_t capacity) {
+    static const char *const platform[] = {"unknown", "hardware", "emulator"};
+    static const char *const emulator[] = {"unknown", "fab"};
+    static const char *const os[] = {"unknown", "linux", "windows"};
+    static const char *const arch[] = {"unknown", "aarch64", "x86_64"};
+    if (capacity <= 3 || b->last == b->start) return 0;
     TextFormat t;
     text_begin(&t, (char *)buffer, capacity-3);
     uint32_t elapsed = b->last - b->start;
@@ -49,6 +54,19 @@ size_t benchmark_report(const Benchmark *b, const char *kernel, uint32_t hash,
     text_add(&t, "\x04\x0c\x11\x02\r\n    AGONOIDS " AGONOIDS_VERSION " BENCHMARK 01      ");
     text_add(&t, kernel);
     text_add(&t, "   " BENCH_OPT "   MODE 129\r\n");
+    text_add(&t, "    PROFILE ");
+    text_add(&t, benchmark_config.profile->name);
+    text_add(&t, benchmark_config.reference ? " REFERENCE" : " MODIFIED");
+    text_add(&t, "    ASPECT ");
+    text_add(&t, resolved_config.aspect.value == AV_ASPECT_16_9 ? "16:9 (RENDER 4:3)" : "4:3");
+    text_add(&t, "\r\n    PLATFORM ");
+    text_add(&t, platform[resolved_config.platform.value]);
+    text_add(&t, " / ");
+    text_add(&t, emulator[resolved_config.emulator.value]);
+    text_add(&t, "    HOST ");
+    text_add(&t, os[resolved_config.host_os.value]);
+    text_add(&t, " / ");
+    text_add(&t, arch[resolved_config.host_arch.value]);
     value(&t, "\r\n    SEED ", options.seed);
     value(&t, "    START WAVE ", options.start_wave);
     value(&t, "    LIVES ", options.lives);
@@ -60,7 +78,7 @@ size_t benchmark_report(const Benchmark *b, const char *kernel, uint32_t hash,
     value(&t, "    UFO ", options.ufo);
     value(&t, "    DAMPING ", options.damping);
     value(&t, "    HYPERSPACE ", options.hyperspace);
-    value(&t, "\r\n\r\n    SIM TICKS ", b->ticks);
+    value(&t, "\r\n\r\n    SIM TICKS ", b->run.completed);
     value(&t, "    FRAMES ", b->frames);
     value(&t, "    MOS TICKS ", elapsed);
     value(&t, "\r\n    GAME OVERS ", b->game_overs);
@@ -84,6 +102,7 @@ size_t benchmark_report(const Benchmark *b, const char *kernel, uint32_t hash,
     }
     text_add(&t, "\r\n\r\n    DONE   /   ESC TO EXIT");
     size_t n = t.next - (char *)buffer;
+    if (t.count < 0 || (size_t)t.count != n) return 0;
     buffer[n++] = 23; buffer[n++] = 0; buffer[n++] = 0xc3;
     return n;
 }

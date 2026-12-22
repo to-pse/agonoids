@@ -353,7 +353,7 @@ static uint32_t hash_bodies(uint32_t hash,const Body *b,unsigned count){
 }
 static uint32_t state_hash(const Benchmark *b){
  uint32_t hash=2166136261UL;
- HASH(b->ticks,3);HASH(b->game_overs,3);HASH(rng,2);HASH(score,4);HASH(bonus,4);
+ HASH(b->run.completed,3);HASH(b->game_overs,3);HASH(rng,2);HASH(score,4);HASH(bonus,4);
  HASH(lives,3);HASH(level,3);HASH(wave_mass,3);HASH(over,1);
  HASH(hyper_ticks,3);HASH(hyper_cool,3);HASH(hyper_down,3);
  hash=hash_bodies(hash,&ships[0].b,1);
@@ -368,31 +368,37 @@ static uint32_t state_hash(const Benchmark *b){
  return hash;
 }
 
-static size_t run_benchmark(void){
+/* A cancelled run succeeds without a page. An output failure invalidates
+ * even the final packet, independently of the first terminal run status. */
+static bool run_benchmark(size_t *report){
  Benchmark b={0};
+ if(!av_benchmark_run_init(&b.run,&benchmark_config))return false;
  start_game(true);
  fence();
  uint32_t last=getsysvar_time();
  b.start=b.last=b.window_start=last;
- while(b.ticks<benchmark_ticks){
-  if(vdp_getKeyCode()==27)return 0;
+ while(av_benchmark_can_step(&b.run)){
+  if(vdp_getKeyCode()==27){av_benchmark_abort(&b.run);break;}
   uint32_t ticks=(getsysvar_time()-last)/2;
   if(!ticks)continue;
   last+=ticks*2;
   if(ticks>8)ticks=8;
-  unsigned count=(unsigned)ticks, remaining=benchmark_ticks-b.ticks;
-  if(count>remaining)count=remaining;
-  b.ticks+=count;
-  while(count--){
+  for(unsigned count=(unsigned)ticks;count&&av_benchmark_can_step(&b.run);--count){
    if(over)start_game(true); /* no menu or idle ticks between rounds */
    play_tick(0);
    if(over)++b.game_overs;
+   av_benchmark_step_done(&b.run);
   }
   unsigned n=render();
+  if(!n||n>sizeof cmd){av_benchmark_fail(&b.run);return false;}
+  /* mos_puts has no delivery status. Count submissions after it returns. */
   mos_puts((const char*)cmd,n,0);
   benchmark_frame(&b,getsysvar_time());
  }
- return benchmark_report(&b,HIT_NAME,state_hash(&b),cmd,sizeof cmd);
+ if(b.run.status==AV_BENCHMARK_ABORTED)return true;
+ if(b.run.status!=AV_BENCHMARK_COMPLETE)return false;
+ *report=benchmark_report(&b,HIT_NAME,state_hash(&b),cmd,sizeof cmd);
+ return *report!=0;
 }
 #endif
 
@@ -431,7 +437,8 @@ int main(int argc,char **argv){
  }
 #ifdef AGONOIDS_DEVELOPMENT
  size_t report=0;
- if(benchmark_ticks)report=run_benchmark();
+ bool valid=true;
+ if(benchmark_config.profile)valid=run_benchmark(&report);
  else
 #endif
   run_interactive();
@@ -446,5 +453,9 @@ int main(int argc,char **argv){
  for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);
  for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);
  vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);
- vectorfont_shutdown();vdp_mode(0);vdp_cursor_enable(true);return 0;
+ vectorfont_shutdown();vdp_mode(0);vdp_cursor_enable(true);
+#ifdef AGONOIDS_DEVELOPMENT
+ if(!valid)return 1;
+#endif
+ return 0;
 }

@@ -12,7 +12,7 @@ Renderer: run `make -C optimization renderer-test CEMU=/path/to/CEmu/core` in th
 
 ## Manual smoke tests
 
-- Build `make`, `make BUILD=development`, then `make BUILD=release` without cleaning. Run each profile's `agonoids.bin` separately. Check `--version` and `--help`; only Development should list and run `--benchmark=3600`. Release should report an invalid option and return to MOS.
+- Build `make`, `make BUILD=development`, then `make BUILD=release` without cleaning. Check `--version` and `--help` separately. Only Development accepts `--benchmark`, `--benchmark=w10`, `--benchmark=3600` or `--benchmark --benchmark-steps=9`. Both builds reject `--benchmark-steps=9` alone and `--benchmark=9 --benchmark=w1`.
 - Build and launch; verify title version, both joystick ports and highscore screen.
 - Check rotation, thrust, fire, hyperspace, death and game over. Verify title credits, vector text alignment and reserve-life icons.
 - Check UFO aim spread, asteroid fragmentation by UFO collisions and enemy shots, and no score award for enemy-caused destruction.

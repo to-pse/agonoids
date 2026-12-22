@@ -4,22 +4,24 @@
 
 ## Run the development build
 
-Run `make BUILD=development` at the project root and copy `bin-development/agonoids.bin` to the SD root. Exit BASIC with `*BYE`. At MOS, load the game and run one scenario. Reload before the next test.
+Run `make BUILD=development` at the project root and copy `bin-development/agonoids.bin` to the SD root. Exit BASIC with `*BYE`. At MOS, run one scenario at a time:
 
 ```text
-LOAD /agonoids.bin
-RUN . --benchmark=3600
+RUNBIN /agonoids.bin --benchmark=w1
+RUNBIN /agonoids.bin --benchmark=w10
 ```
 
-For wave 10 use `RUN . --benchmark=3600 --start-wave=10 --seed=4242`. The dot selects the default load address. Photograph the whole `DONE` page including the header and histogram, then press Escape. Escape during a run cancels it without a report.
+`--benchmark` selects `w1` (wave 1, seed 123); `w10` starts at wave 10 with seed 4242. Both use 3,600 steps, three lives, FULL/FAST, no sound, UFOs, damping and hyperspace enabled. Photograph the whole `DONE` page including the header and histogram, then press Escape. Escape during a run cancels it without a report.
 
-`--benchmark=N` accepts decimal 1 through 1,000,000. The cap keeps `frames × 1200` in range. Defaults are seed 123, wave 1, three lives, FULL/FAST, no sound, UFOs, damping and hyperspace enabled. Explicit settings override defaults in any order, for example:
+`--benchmark-steps=N` requires a profile selection (bare or named). Legacy `--benchmark=N` selects the default with that budget. Both take decimal 1 through 1,000,000 to keep `frames × 1200` in range. A leading digit reserves the argument for the decimal form. Mixing legacy with any standard benchmark option is an error, even for equal budgets. Within one syntax the last selection and last budget win independently. Each budget must be valid; only the final case-sensitive name is resolved. Explicit game settings override defaults in any order:
 
 ```text
-RUN . --seed=4242 --auto=fire --benchmark=3600 --start-wave=10 --auto-timing=slow --sound
+RUNBIN /agonoids.bin --auto=fire --benchmark=w10 --benchmark-steps=600 --auto-timing=slow --sound
 ```
 
 `--lives`, `--no-ufo`, `--no-damping` and `--no-hyperspace` also apply. Manual inputs stay neutral, including in `--auto=off` and partially automated modes. Only Escape is read. Live diagnostics, loading scores, initials and saving are disabled even with `--diag` or `--highscore`.
+
+`REFERENCE` means unchanged effective settings. Changes to steps, seed, wave, lives, autopilot, timing, sound, UFOs, damping, hyperspace or requested aspect show `MODIFIED`. `AgonVec$Aspect` is skipped; `--aspect=16:9` is recorded but rendering stays 4:3. Platform/emulator and host OS/architecture are reported separately (`unknown` when unavailable). See the [legacy equivalents](../README.md#fixed-tick-benchmark).
 
 ## Stage 1 replay
 
@@ -76,9 +78,11 @@ All odd bins were zero. Counts sum to frames. Weighted totals match elapsed MOS 
 
 ## Timing and interpretation
 
-[run_benchmark](../src/main.c#L368-L393) enters gameplay directly. The timer starts after setup and the VDP fence. Every two MOS ticks one normal `play_tick` is due. At most eight updates precede a frame; excess backlog is dropped and the last batch is capped at the remaining updates. Only executed ticks count. After a game over the next update starts a fresh game with the same options and seed, without the menu delay. A loss on the last tick stays in the final state. Counters span restarts.
+[run_benchmark](../src/main.c#L371-L403) enters gameplay directly. The timer starts after setup and the VDP fence. Every two MOS ticks one normal `play_tick` is due. At most eight updates precede a frame; excess backlog is dropped. The AGONVEC controller gates each update and counts it only after completion. After a game over the next update starts a fresh game with the same options and seed, without the menu delay. A loss on the last tick stays in the final state. Counters span restarts.
 
 Each normal double-buffered gameplay packet contains the HUD and swap. `mos_puts` returns before the timestamp; the VDP may still be busy. Elapsed time ends at the last such timestamp. Unsigned subtraction tolerates timer wrap for runs shorter than 2³² ticks. Histogram bins count intervals between these timestamps, starting at the timer start, including waits, catch-up, rendering and transmission. Bins 0–15 are individual ticks, `16+` includes everything longer. Two returns may have the same timestamp.
+
+`COMPLETE` ends step counting. A detected output error still invalidates the run and suppresses `DONE`, even after the last step. Packet length and report truncation can be checked locally; `mos_puts` and the flush/pixel-query fences return no delivery status. The exit fence remains outside timing. Neither per-frame processing nor visible swaps are confirmed.
 
 The [Mode 129 calibration](../HANDOVER.md#empirical-performance-results) measured about 50 seconds per 6,000 MOS ticks on Console8 versus 53.9 on the emulator. Rates here assume 120 ticks/s. To recalibrate, measure a long interval against an independent clock and use `frames × measured_frequency / ticks`. The reported values already include the 120 factor. They measure submissions, not scanout.
 
