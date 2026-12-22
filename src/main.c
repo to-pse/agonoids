@@ -27,6 +27,8 @@
 #define ANGLES 64
 #define UFO 5140
 #define HUD_SHIP 5142
+_Static_assert(BASE+9<=FONT_BASE && SHIP+2*ANGLES<=FONT_BASE &&
+               UFO+2<=FONT_BASE && HUD_SHIP<FONT_BASE, "Reserved glyph IDs");
 #define NU 6
 static uint8_t cmd[4096], shape[80];
 static av_vdp transport;
@@ -480,7 +482,9 @@ int main(int argc,char **argv){
  av_vdp_init(&transport);
  if(!av_vdp_enter(&transport))goto leave;
  vdp_define_colour(0,255,0,0,0);vdp_define_colour(1,255,170,170,170);vdp_define_colour(2,255,255,255,255);vdp_define_colour(3,255,255,0,0);
- init();init_ufo();init_hud_ship();vectorfont_init();
+ init();init_ufo();init_hud_ship();
+ bool fonts=vectorfont_init(&transport);
+ if(!fonts)goto cleanup;
  if(options.sound){
   sound_init();vdp_audio_enable_channel(4);vdp_audio_enable_channel(5);vdp_audio_enable_channel(6);
   vdp_audio_set_waveform(6,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(4,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(5,VDP_AUDIO_WAVEFORM_SQUARE);
@@ -508,12 +512,15 @@ int main(int argc,char **argv){
   if(report)while(vdp_getKeyCode()!=27){}
  }
 #endif
- synced=av_vdp_pixel(&transport,true);
- if(synced){
+cleanup:
+ /* A local setup failure still owns the uploaded prefix. A failed
+  * transport or unanswered final fence forbids even a single CLEAR. */
+ if(transport.status!=AV_VDP_OK)goto leave;
+ if(av_vdp_pixel(&transport,true)&&vectorfont_shutdown()){
   for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);
   for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);
   vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);
-  vectorfont_shutdown();
+  synced=fonts;
  }
 leave:
  /* Leave attempts text mode even after a timeout and preserves its cause. */

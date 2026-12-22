@@ -26,8 +26,9 @@ def decode(data):
     return dict(zip(header, row))
 
 
-def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=None):
-    addr, _, cmd = load_game(variant)
+def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=None,
+            loader=load_game, observe=None):
+    addr, sections, cmd = loader(variant)
     # All keys and both active-low joysticks pressed. Only the separate
     # Esc poll may affect a benchmark, even in a manual-control profile.
     ram[KEYMAP:KEYMAP+16] = b'\xff'*16
@@ -103,11 +104,15 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
     @HIT
     def tick(sp):
         if called(addr['play_tick'], sp):
+            if observe:
+                observe(addr, sections, 'step', clocks)
             steps.append(sp)
 
     @HOOK
     def frame(sp, cycles):
         p, n = read(sp+3), read(sp+6)
+        if observe:
+            observe(addr, sections, 'frame', clocks)
         packets.append((len(steps), p, bytes(ram[p:p+n])))
 
     for pc in entries:

@@ -40,7 +40,7 @@ Startup reads the existing platform and host settings and the optional MOS decla
 
 For the default ADL build keep `obj-development/meta/manifest.json` and `obj-development/meta/agonoids.bin.json` with the binary. The former describes build inputs and ordered arguments. The latter matches `build_id` to the final named BIN's size and SHA-256. `binary_bytes` and `run_utc` stay empty on target.
 
-The `modules` list in the manifest and in the 384-byte `build_flags` field names the modules requested by the game. The build ID also covers their implicit dependencies through the module manifest, source and header hashes, compiler flags and ordered link inputs.
+The `modules` list in the manifest and in the 768-byte `build_flags` field names the modules requested by the game. The build ID also covers their implicit dependencies through the module manifest, source and header hashes, compiler flags and ordered link inputs. `scorestore` includes the score codec and table; `text_resident` includes the text, metrics and resident drawing modules.
 
 ## Stage 1 replay
 
@@ -116,6 +116,8 @@ After timing, [state_hash](../src/main.c#L334-L366) computes 32-bit FNV-1a (init
 Each frame adds one clock read, counter and histogram updates and a window check. Division occurs at window close. In 120 isolated model calls per spacing (2, 4, 10, 16 ticks), regular calls cost 452–454 cycles, up to 1,661 on window closure. This excludes the caller, clock read and real I/O. Live control polling is skipped. Do not subtract a constant cost or combine these results with live photos.
 
 ## Regression
+
+`make -C optimization font-test CEMU="$CEMU" I11A=/path/to/i11a` compares the linked Development game with the archived I11a `bin-development/agonoids.{bin,map}`. It verifies all four glyph banks, then translates only known glyph CALL operands when comparing menu, HUD and benchmark packets. The test also compares simulation snapshots, steps per frame, CSV measurements and the complete DONE page. `make -C optimization vdp-test CEMU="$CEMU"` exercises GP and Point failures. These CPU tests simulate MOS replies.
 
 `make -C optimization benchmark-test CEMU="$CEMU"` runs the [linked tests](benchmark_test.py) with [these prerequisites](STATUS.md#reproduction). REF and COMBO submit 3,600 frames, ADL 1,139 under synthetic delays of 2, 4, 8, 2, 18, 6 ticks. These are imposed schedules. Packets match at shared tick numbers; the independently computed hashes agree. Tests cover a single tick, cancellation after three frames, timer wrap, catch-up cap, short last batch, report, histogram and restart (seed 123, wave 10, one life, OFF/SLOW with sound: `EE70E643`).
 

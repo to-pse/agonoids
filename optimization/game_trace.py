@@ -16,6 +16,7 @@ HIT = ct.CFUNCTYPE(None, ct.c_uint32)
 VDP_ENTER = b'\x16\x81\x17\0\xc0\0\x17\x01\0'
 VDP_FENCE = b'\x17\0\xca\x17\0\x84\0\0\0\0'
 VDP_LEAVE = b'\x16\0\x17\x01\x01'
+VDP_GP = b'\x17\0\x80'
 
 
 def called(pc, sp):
@@ -40,17 +41,22 @@ def mos_write(addr, sp):
 
 def load_game(variant, image=None, graphics=False):
     base = Path('build') / variant
+    if image is None and variant != 'combo':
+        image = Path(f'build/game/ago-{variant}.bin')
+    obj = subprocess.check_output(['ez80-none-elf-nm',f'build/{variant}-obj/main.o'],text=True)
+    return load_image(base, obj, graphics, variant in ('adl','base','n24','rbase'), image)
+
+
+def load_image(base, obj, graphics=True, adl=True, image=None):
+    """Load a linked image with main.o's local nm symbols (also archived builds)."""
     data = (base/'agonoids.bin').read_bytes()
     if image is not None:
         assert data == image.read_bytes()
-    elif variant != 'combo':
-        assert data == Path(f'build/game/ago-{variant}.bin').read_bytes()
     table = (base/'agonoids.map').read_text()
     addr = {s:int(n,16) for n,s in re.findall(r'^\s*(0x\w+)\s+_(\w+)$',table,re.M)}
-    assert ('hit_adl' in addr) == (variant in ('adl','base','n24','rbase'))
+    assert ('hit_adl' in addr) == adl
     sections = {s:(int(n,16),int(size,16)) for s,n,size in re.findall(
         r'^ \.(data|bss)\s+(0x\w+)\s+(0x\w+)\s+\S+/main\.o$',table,re.M)}
-    obj = subprocess.check_output(['ez80-none-elf-nm',f'build/{variant}-obj/main.o'],text=True)
     offsets = {s:int(n,16) for n,s in re.findall(r'^(\w+) b _(\w+)$',obj,re.M)}
     cmd = sections['bss'][0] + offsets['cmd']
     for offset,name in re.findall(r'^(\w+) t _(\w+)$',obj,re.M):
@@ -121,6 +127,8 @@ def run_game(addr, args, limit, frame, hook, hook_pc, clock=None, raw_vdp=False)
             if p != addr['cmd']:
                 if n == len(VDP_FENCE) and bytes(ram[p:p+n]) == VDP_FENCE:
                     ram[SYSVARS+4] |= 4  # synchronous point reply in the CPU model
+                elif n == 4 and bytes(ram[p:p+3]) == VDP_GP:
+                    ram[SYSVARS+0x37] = ram[p+3]
                 return
         frame(sp, cycles)
 

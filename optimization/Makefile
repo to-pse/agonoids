@@ -136,7 +136,7 @@ renderer-test: renderer build-cpu
 trace: games game-combo build-cpu
 	python3 -B game_trace.py
 
-.PHONY: input-test highscore-test vdp-test
+.PHONY: input-test highscore-test vdp-test font-test
 input-test: games build-cpu
 	python3 -B input_test.py
 
@@ -145,6 +145,9 @@ highscore-test: games build-cpu
 
 vdp-test: games build-cpu
 	python3 -B vdp_test.py
+
+font-test: games build-cpu
+	python3 -B font_test.py $(if $(I11A),"$(I11A)")
 
 benchmark-test: games game-combo build-cpu
 	python3 -B benchmark_test.py

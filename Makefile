@@ -38,8 +38,8 @@ override BINDIR := bin$(PROFILE_SUFFIX)
 endif
 
 AGONVEC_DIR ?= ../agonvec
-# cli and scorecodec both select the existing decimal parser.
-override AGONVEC_MODULES := cli clock config input mos_env scorecodec scores scorestore vdp
+# scorestore brings in scorecodec, scores and decimal.
+override AGONVEC_MODULES := cli clock config input mos_env scorestore text_resident vdp
 ifeq ($(BUILD),development)
 override AGONVEC_MODULES += benchmark_csv
 endif
@@ -60,17 +60,22 @@ override OBJS := $(addprefix $(OBJDIR)/,$(GAME_OBJS)) $(AGONVEC_OBJS)
 AGONRUNTIME_ADDON_DIR ?= ../agonruntime-addon
 include $(shell agondev-config --makefile)
 include $(AGONRUNTIME_ADDON_DIR)/runtime.mk
-ifneq ($(AGONRUNTIME_ADDON_VERSION),0.1.4)
-$(error AGONRUNTIME-ADDON 0.1.4 required)
+ifneq ($(AGONRUNTIME_ADDON_VERSION),0.1.5)
+$(error AGONRUNTIME-ADDON 0.1.5 required)
 endif
-ifneq ($(shell awk '/^#define AGONVEC_VERSION / {print $$3}' $(AGONVEC_ROOT)/include/agonvec/version.h),"0.1.2")
-$(error AGONVEC 0.1.2 required)
+ifneq ($(shell awk '/^#define AGONVEC_VERSION / {print $$3}' $(AGONVEC_ROOT)/include/agonvec/version.h),"0.1.4")
+$(error AGONVEC 0.1.4 required)
 endif
 
 $(OBJS): Makefile
 OPTIONS_OBJS := $(addprefix $(OBJDIR)/,$(filter options.o main.o benchmark.o,$(GAME_OBJS)))
 AV_HEADERS := $(AGONVEC_ROOT)/include/agonvec
-$(OPTIONS_OBJS) $(OBJDIR)/highscore.o $(AGONVEC_OBJS): private CFLAGS += $(AGONVEC_CPPFLAGS)
+$(OPTIONS_OBJS) $(OBJDIR)/highscore.o $(OBJDIR)/vectorfont.o $(AGONVEC_OBJS): private CFLAGS += $(AGONVEC_CPPFLAGS)
+$(OBJDIR)/main.o $(OBJDIR)/vectorfont.o: include/vectorfont.h
+TEXT_INTERNAL := src/plot_internal.h src/text_internal.h src/vdp_internal.h
+$(OBJDIR)/vectorfont.o $(addprefix $(OBJDIR)/agonvec/,$(addsuffix .o,display font plot resident text text_fields text_resident vdp)): \
+  $(addprefix $(AV_HEADERS)/,$(addsuffix .h,display font plot resident text text_fields text_resident vdp clock)) \
+  $(addprefix $(AGONVEC_ROOT)/,$(TEXT_INTERNAL))
 $(OPTIONS_OBJS) $(OBJDIR)/agonvec/cli.o $(OBJDIR)/agonvec/config.o: $(AV_HEADERS)/config.h $(AV_HEADERS)/env.h
 $(OBJDIR)/options.o $(OBJDIR)/agonvec/scorecodec.o $(OBJDIR)/agonvec/decimal.o $(OBJDIR)/agonvec/cli.o: $(AV_HEADERS)/decimal.h
 $(OBJDIR)/main.o $(OBJDIR)/highscore.o: include/highscore.h $(AV_HEADERS)/scores.h
@@ -112,7 +117,7 @@ $(OBJDIR)/benchmark.o: private override CFLAGS += $(BENCH_FLAGS)
 # Report the requested modules in the bounded build_flags field. Hash the
 # full dependency closure, including implicit modules, headers and link inputs.
 AV_INPUTS := mk/agonvec.mk tools/report_build.py $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES)) \
-  src/mos_lookup.h src/csv_mos.h src/csv_wide.h src/scorecodec_internal.h \
+  src/mos_lookup.h src/csv_mos.h src/csv_wide.h src/scorecodec_internal.h $(TEXT_INTERNAL) \
   $(addprefix include/agonvec/,$(addsuffix .h,$(AGONVEC_SELECTED) env benchmark_run mos_clock mos_input version))
 GAME_INPUTS := Makefile scripts/benchmark_build.py $(wildcard include/*.h) \
   $(addprefix src/,$(patsubst %.o,%.c,$(filter-out hit_adl.o,$(GAME_OBJS)))) \

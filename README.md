@@ -18,7 +18,7 @@ Download `agonoids-0.2.1.zip` and its `.sha256` file from [GitHub Releases](http
 
 ## Build and play
 
-Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.2, `323c244`) and `../agonruntime-addon` (0.1.4, `b2d7014`). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`. Development also requires Python 3 for the build manifest.
+Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.4, `7d82858`) and `../agonruntime-addon` (0.1.5, `117fcf9`). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`. Development also requires Python 3 for the build manifest.
 
 | Build | Binary | Objects | Benchmark |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.2, `323c244`) and `../
 
 Maps are beside the binaries. Switch profiles without cleaning. `make clean` and `make BUILD=development clean` remove the respective output trees. Clean both after changing toolchain or library revisions.
 
-This source build waits for a VDP point reply after setup and before freeing drawing programs on exit. On `AGONOIDS: VDP timeout` it stops, leaves unconfirmed programs alone and attempts to restore text mode and the cursor once. The wait is bounded, but a blocked MOS write itself cannot be interrupted. A fully unresponsive VDP may not display the error.
+The game reserves VDP IDs 5200–5387 exclusively for its four resident font banks and overwrites their contents. One GP reply per bank confirms command progress at setup and release, not the contents of individual glyphs. The game also waits for a VDP point reply after setup and before freeing drawing programs on exit. On a timeout or unexpected reply it stops, leaves unconfirmed programs alone and attempts to restore text mode and the cursor once. The wait is bounded, but a blocked MOS write itself cannot be interrupted. A fully unresponsive VDP may not display the error.
 
 Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, Fire 1 shoots, down hyperspace. Escape exits. On the title or high-score screen, press Fire 1 to select that port and start. Port 1 is the default and wins simultaneous presses. The other joystick is ignored during play. Fire 2 is unused. Arrow keys and Space work alongside the selected joystick. Space starts without switching ports, fires and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
 

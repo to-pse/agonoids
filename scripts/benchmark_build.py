@@ -29,7 +29,7 @@ if __name__ == "__main__":
         profile="development", target=target, modules=modules.split(),
         settings={"adl": "1", "hit": hit}, cflags=split(flags),
         object_flags={
-            "av": split(av_flags),  # also options, highscore, main and benchmark
+            "av": split(av_flags),  # also options, highscore, vectorfont, main and benchmark
             "main": split(hit_flags), "bench": split(bench_flags),
             "asm": split(asm), "runtime": rt_c, "text": text,
             "rt_src": ["-march=ez80+full", "-I", rt + "/include"],
