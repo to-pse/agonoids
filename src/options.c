@@ -207,7 +207,7 @@ int options_parse(int argc,char **argv){
  av_cli_status status=av_cli_parse(&args,argc,argv,descriptors,&parsed);
  if(status==AV_CLI_HELP){
   puts("AGONOIDS " AGONOIDS_VERSION "\nUsage: agonoids [options]\n--help / --version\n"
-       "--aspect=4:3|16:9 [4:3]  16:9 rendering not yet enabled\n"
+       "--aspect=4:3|16:9 [AgonVec$Aspect or 4:3; benchmarks skip environment]\n"
        "--[no-]diag       [off]\n--[no-]damping    [on]\n--[no-]sound      [on]\n"
        "--[no-]ufo        [on]\n--[no-]hyperspace [on]\n--[no-]highscore  [on]\n"
        "--auto=off|evade|fire|full [off]\n--auto-timing=fast|relaxed|slow [relaxed]\n"

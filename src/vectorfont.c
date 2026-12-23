@@ -11,12 +11,11 @@ static av_text_field fields[sizeof heights];
 _Static_assert(AV_TEXT_ALL == 47 && FONT_BASE + sizeof heights * AV_TEXT_ALL == 5388,
                "Exclusive glyph range 5200..5387");
 
-bool vectorfont_init(av_vdp *transport)
+bool vectorfont_init(av_vdp *transport, const av_display *display)
 {
-    static const av_display display = {false}; /* Game layout is always 4:3. */
     for (unsigned i = 0; i < sizeof heights; ++i) {
         if (!av_text_resident_init_exclusive(&fields[i], transport,
-                FONT_BASE + i * AV_TEXT_ALL, &display, heights[i], AV_TEXT_ALL))
+                FONT_BASE + i * AV_TEXT_ALL, display, heights[i], AV_TEXT_ALL))
             return false;
     }
     return true;
@@ -39,8 +38,12 @@ static const av_text_field *field(unsigned size)
 
 unsigned vectorfont_width(unsigned size, const char *text)
 {
-    av_font_extent extent;
-    return av_font_measure(&field(size)->size.metrics, strlen(text), &extent) ? extent.width : 0;
+    const av_text_size *s = &field(size)->size;
+    size_t n = strlen(text);
+    if (!n || n > AV_FONT_MAX_LENGTH) return 0;
+    /* The writer rounds cell origins and local stroke coordinates separately. */
+    return av_display_dx(&s->display, av_font_cell_x(&s->metrics, n-1))
+         + s->x[AV_FONT_GRID_WIDTH];
 }
 
 uint8_t *vectorfont_append(uint8_t *p, int x, int y, unsigned size, unsigned color, const char *text)

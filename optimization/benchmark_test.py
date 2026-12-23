@@ -160,7 +160,7 @@ if __name__ == '__main__':
     partial = check('adl',['agonoids','--benchmark=w10','--benchmark-steps=9',
                            '--aspect=16:9','--diag','--highscore'],9,(18,))
     assert list(partial[0]) == [8,9] and 'PROFILE w10 MODIFIED' in partial[3]
-    assert 'ASPECT 16:9 (RENDER 4:3)' in partial[3]
+    assert 'ASPECT 16:9\r' in partial[3]
     for budget in (1,2):
         check_output_failure(budget)
     check('ref',['agonoids','--benchmark=1000000'],1000000,abort=True)

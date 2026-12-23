@@ -21,7 +21,7 @@ RUNBIN /agonoids.bin --auto=fire --benchmark=w10 --benchmark-steps=600 --auto-ti
 
 `--lives`, `--no-ufo`, `--no-damping` and `--no-hyperspace` also apply. Manual inputs stay neutral, including in `--auto=off` and partially automated modes. Only Escape is read. Live diagnostics, loading scores, initials and saving are disabled even with `--diag` or `--highscore`.
 
-`REFERENCE` means unchanged effective settings. Changes to steps, seed, wave, lives, autopilot, timing, sound, UFOs, damping, hyperspace or requested aspect show `MODIFIED`. `AgonVec$Aspect` is skipped; `--aspect=16:9` is recorded but rendering stays 4:3. Platform/emulator and host OS/architecture are reported separately (`unknown` when unavailable). See the [legacy equivalents](../README.md#fixed-tick-benchmark).
+`REFERENCE` means unchanged effective settings. Changes to steps, seed, wave, lives, autopilot, timing, sound, UFOs, damping, hyperspace or effective aspect show `MODIFIED`. Benchmarks skip `AgonVec$Aspect`. Omit the option or use `--aspect=4:3` for the reference layout. `RUNBIN /agonoids.bin --benchmark=w1 --aspect=16:9` enables widescreen vector rendering; DONE and CSV `aspect_config` and `aspect_render` report `16:9`. The W1 state hash stays `10A1CA66`. Platform/emulator and host OS/architecture are reported separately (`unknown` when unavailable). See the [legacy equivalents](../README.md#fixed-tick-benchmark).
 
 ## Benchmark CSV
 

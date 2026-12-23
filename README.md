@@ -33,7 +33,16 @@ With sound enabled, the game takes over VDP audio channels 0–9 and checks thei
 
 Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, Fire 1 shoots, down hyperspace. Escape exits. On the title or high-score screen, press Fire 1 to select that port and start. Port 1 is the default and wins simultaneous presses. The other joystick is ignored during play. Fire 2 is unused. Arrow keys and Space work alongside the selected joystick. Space starts without switching ports, fires and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
 
-On MOS 3.0+, `--aspect=4:3` or `--aspect=16:9` overrides `AgonVec$Aspect` (default `4:3`). Benchmarks skip this environment variable. The setting is recorded at startup; **rendering remains 640×480 in 4:3** even when 16:9 is selected.
+### Display aspect
+
+Choose the shape of the **displayed image**. Use `4:3` for a native or pillarboxed 4:3 image and `16:9` when the screen stretches the 640×480 raster to fill a widescreen display. Both modes use the full playfield. Widescreen corrects vector shapes, lettering and spacing without changing movement or collisions.
+
+```text
+RUNBIN /agonoids.bin --aspect=4:3
+RUNBIN /agonoids.bin --aspect=16:9
+```
+
+The command line overrides `AgonVec$Aspect` on MOS 3.0+, then the game defaults to `4:3`. To set a widescreen default, run `SET AgonVec$Aspect 16:9` and start with `RUNBIN /agonoids.bin`. To persist it across boots, put that `SET` line in the active SD startup script (MOS 3 tries `/!boot.obey`, `/autoexec.obey`, then `/autoexec.txt` in order). Remove the line and run `UNSET AgonVec$Aspect` to restore the default.
 
 ### High scores in this source build
 
@@ -83,6 +92,13 @@ Copy `bin-development/agonoids.bin` to the SD root and choose one MOS command. R
 `--benchmark` selects `w1` (seed 123); `w10` uses seed 4242. Both run 3,600 simulation steps with three lives, FULL/FAST and sound off. Use `--benchmark-steps=N` to change the budget (1–1,000,000). Legacy `--benchmark=N` sets a `w1` budget and cannot be mixed with profile or step options. The legacy wave-10 command therefore shows `w1 MODIFIED` with the same simulation as `w10 REFERENCE`.
 
 Explicit game options override defaults in any order. Live diagnostics and high scores are disabled. Escape cancels a run or closes its results page. Compare hashes for identical settings; the number of submitted frames may differ.
+
+Benchmarks skip `AgonVec$Aspect`. These W1 commands select the reference layout and the widescreen layout (`MODIFIED`), respectively. Both expect `10A1CA66`.
+
+```text
+RUNBIN /agonoids.bin --benchmark=w1 --aspect=4:3
+RUNBIN /agonoids.bin --benchmark=w1 --aspect=16:9
+```
 
 Development automatically saves one [schema-2 CSV](optimization/BENCHMARK.md#benchmark-csv) per run, starting at `/agonoids-bench-v2-000001.csv`. Add `--benchmark-csv=/messung` to select an existing directory or `--no-benchmark-csv` to skip export. Check the separate benchmark and CSV results at the MOS prompt.
 

@@ -238,7 +238,7 @@ def edge_cases():
                  '--no-ufo', '--no-damping', '--no-hyperspace', '--diag', '--highscore',
                  '--seed=99'], (18,))[1]
     assert r['ao_selection'] == 'default' and r['frames'] == r['ao_dt16plus'] == '2'
-    assert r['aspect_config'] == r['aspect_req'] == '16:9' and r['aspect_render'] == '4:3'
+    assert r['aspect_config'] == r['aspect_req'] == r['aspect_render'] == '16:9'
     assert r['diag_req'] == r['highscore_req'] == 'ON' and r['diag'] == r['highscore'] == 'OFF'
     for key, v in dict(auto='FIRE', sound='ON', ao_ufo='OFF', ao_damping='OFF', seed='99',
                        ao_hyperspace='OFF', ao_lives='1', ao_start_wave='10', ao_auto_timing='SLOW').items():

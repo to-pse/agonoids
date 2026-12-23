@@ -63,7 +63,7 @@ size_t benchmark_report(const Benchmark *b, const char *kernel, uint32_t hash,
     text_add(&t, benchmark_config.profile->name);
     text_add(&t, benchmark_config.reference ? " REFERENCE" : " MODIFIED");
     text_add(&t, "    ASPECT ");
-    text_add(&t, resolved_config.aspect.value == AV_ASPECT_16_9 ? "16:9 (RENDER 4:3)" : "4:3");
+    text_add(&t, resolved_config.aspect.value == AV_ASPECT_16_9 ? "16:9" : "4:3");
     text_add(&t, "\r\n    PLATFORM ");
     text_add(&t, platform[resolved_config.platform.value]);
     text_add(&t, " / ");
@@ -147,7 +147,7 @@ static bool sample(const void *ctx, uint8_t index, av_bcsv_row *r) {
     r->seed = options.seed;
     r->seed_mode = "FIXED";
     r->step_budget = (av_bcsv_number){benchmark_config.steps, true};
-    r->aspect_render = AV_ASPECT_4_3;
+    r->aspect_render = resolved_config.aspect.value;
     r->sound = toggle(options.sound);
     r->diag = toggle(options.diagnostics);
     r->highscore = toggle(options.highscore);

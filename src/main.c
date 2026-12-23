@@ -32,6 +32,29 @@ _Static_assert(BASE+9<=FONT_BASE && SHIP+2*ANGLES<=FONT_BASE &&
 #define NU 6
 static uint8_t cmd[4096], shape[80];
 static av_vdp transport;
+enum { LIFE_COLUMNS=30 };
+static struct {
+ av_display display;
+ uint16_t life[LIFE_COLUMNS],wave,extra,rank,name,score,initial[3];
+ uint8_t caret_offset,caret_half;
+} layout;
+
+/* World positions already address the full raster. Only distances within
+ * a shape or layout group are logical; round each from its own anchor. */
+static bool init_layout(void){
+ av_display *d=&layout.display;
+ if(!av_display_init(d,resolved_config.aspect.value))return false;
+ for(int i=0;i<LIFE_COLUMNS;i++)layout.life[i]=av_display_x(d,12,6+14*i);
+ layout.wave=av_display_x(d,640,-220);
+ layout.extra=av_display_x(d,640,-190);
+ layout.rank=av_display_x(d,320,-122);
+ layout.name=av_display_x(d,320,-8);
+ layout.score=av_display_x(d,320,106);
+ for(int i=0;i<3;i++)layout.initial[i]=av_display_x(d,320,(i-1)*60-16);
+ layout.caret_half=av_display_dx(d,10);
+ layout.caret_offset=av_display_dx(d,16)-layout.caret_half;
+ return true;
+}
 
 /* Submission only: synchronize at setup and shutdown, never per frame. */
 static bool submit(size_t n){
@@ -41,7 +64,17 @@ static bool submit(size_t n){
 static uint8_t *plot(uint8_t *p,int k,int x,int y){*p++=25;*p++=k;*p++=(uint8_t)x;*p++=(uint16_t)x>>8;*p++=(uint8_t)y;*p++=(uint16_t)y>>8;return p;}
 static uint8_t *colour(uint8_t *p,int c){*p++=18;*p++=0;*p++=c;return p;}
 static uint8_t *object(uint8_t *p,int id,int x,int y){p=plot(p,4,x,y);*p++=23;*p++=0;*p++=0xa0;*p++=id&255;*p++=id>>8;*p++=1;return p;}
-static void upload(int id,int *x,int *y,int n){uint8_t *p=plot(shape,0,x[0],y[0]);for(int i=1;i<n;i++)p=plot(p,1,x[i]-x[i-1],y[i]-y[i-1]);vdp_adv_clear_buffer(id);vdp_adv_write_block_data(id,p-shape,(char*)shape);}
+static void upload(int id,const int *x,const int *y,int n){
+ int prev=0;
+ uint8_t *p=shape;
+ for(int i=0;i<n;i++){
+  int next=av_display_dx(&layout.display,x[i]);
+  p=plot(p,i!=0,next-prev,i?y[i]-y[i-1]:y[0]);
+  prev=next;
+ }
+ vdp_adv_clear_buffer(id);
+ vdp_adv_write_block_data(id,p-shape,(char*)shape);
+}
 static void upload_geometry(int id, const int8_t points[][2], int n)
 {
     int x[12], y[12];
@@ -212,7 +245,9 @@ static inline int render_pixel(const int32_t *q){
  return *q/Q;
 #endif
 }
-static unsigned render(void){
+/* As in the Development build, keep the HUD temporaries out of the
+ * simulation's stack frame on ADL (short indexed displacements). */
+static __attribute__((noinline)) unsigned render(void){
  uint8_t *p=cmd;*p++=16;p=colour(p,1);
  for(int i=0;i<NR;i++)if(rocks[i].life){
   /* Three variants per kind (0..2): row offset is at most six. */
@@ -226,6 +261,8 @@ static unsigned render(void){
    p=object(p,SHIP+s->angle,x,y);
    if(s->thrust)p=object(p,SHIP+64+s->angle,x,y);
   }
+  /* Local dx 1 (particles) and 2 (both shot types) round to 1 and 2
+   * in both profiles. Keep these short strokes inline. */
   for(int k=0;k<NS;k++)if(shots[k].life&&shots[k].kind==i){
    p=plot(p,4,render_pixel(&shots[k].x),render_pixel(&shots[k].y));p=plot(p,1,2,1);
   }
@@ -244,14 +281,13 @@ static unsigned render(void){
  /* lives includes the active ship; display only reserves. */
  unsigned reserves=lives?lives-1:0;unsigned icons=reserves>99?99:reserves;
  p=colour(p,2);
- int x=18,y=30;
+ int col=0,y=30;
  for(unsigned i=0;i<icons;i++){
-  p=object(p,HUD_SHIP,x,y);
-  x+=14;
-  if(x==18+30*14){x=18;y+=16;}
+  p=object(p,HUD_SHIP,layout.life[col++],y);
+  if(col==LIFE_COLUMNS){col=0;y+=16;}
  }
- if(reserves>99){{TextFormat tf; text_begin(&tf,hud,sizeof hud);text_add(&tf,"EXTRA ");text_uint(&tf,(unsigned long)(reserves-99),0,' ');}p=vectorfont_append(p,450,30,12,2,hud);}
- {TextFormat tf; text_begin(&tf,hud,sizeof hud);text_add(&tf,"WAVE ");text_uint(&tf,(unsigned long)(level),0,' ');}p=vectorfont_append(p,420,8,12,2,hud);
+ if(reserves>99){{TextFormat tf; text_begin(&tf,hud,sizeof hud);text_add(&tf,"EXTRA ");text_uint(&tf,(unsigned long)(reserves-99),0,' ');}p=vectorfont_append(p,layout.extra,30,12,2,hud);}
+ {TextFormat tf; text_begin(&tf,hud,sizeof hud);text_add(&tf,"WAVE ");text_uint(&tf,(unsigned long)(level),0,' ');}p=vectorfont_append(p,layout.wave,8,12,2,hud);
 
  if(over)p=vectorfont_append(p,(640-(int)vectorfont_width(32,"GAME OVER"))/2,220,32,3,"GAME OVER");
  if(options.diagnostics){unsigned bytes=p-cmd+3;if(bytes>diag_peak_bytes)diag_peak_bytes=bytes;
@@ -338,12 +374,13 @@ static void arcade_tick(const volatile uint8_t *map){
 }
 static uint8_t *center(uint8_t *p,int y,unsigned size,unsigned color,const char *s){return vectorfont_append(p,(640-(int)vectorfont_width(size,s))/2,y,size,color,s);}
 static uint8_t *column(uint8_t *p,int x,int y,unsigned color,const char *s){return vectorfont_append(p,x-(int)vectorfont_width(12,s)/2,y,12,color,s);}
-static unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
+/* Keep menu layout temporaries out of the inlined Release play loop. */
+static __attribute__((noinline)) unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
  if(screen==TITLE){p=colour(p,1);for(int i=0;i<TITLE_ROCKS;i++)p=object(p,BASE+i%9,title_rocks[i].x/Q,title_rocks[i].y/Q);
  p=center(p,32,48,3,"AGONOIDS");p=center(p,105,20,1,"AN ARCADE SPACE GAME");p=colour(p,2);p=object(p,SHIP,320,240);
  if((age/30)%2==0)p=center(p,285,20,2,"FIRE OR SPACE TO START");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"HIGH SCORE ");text_uint(&tf,highscores.count?highscores.entries[0].score:0,6,'0');}p=center(p,350,20,3,line);p=center(p,428,12,1,"TOBIAS ERICHSEN & LLM - 2026");
  p=vectorfont_append(p,640-12-(int)vectorfont_width(12,AGONOIDS_VERSION),456,12,1,AGONOIDS_VERSION);
- }else if(screen==SCORES){p=center(p,18,32,3,"HIGH SCORES");const int rank_x=198,name_x=312,score_x=426;
+ }else if(screen==SCORES){p=center(p,18,32,3,"HIGH SCORES");const int rank_x=layout.rank,name_x=layout.name,score_x=layout.score;
  p=column(p,rank_x,65,1,"RANK");p=column(p,name_x,65,1,"NAME");p=column(p,score_x,65,1,"SCORE");
  for(int i=0;i<HS_COUNT;i++){
   const av_score_entry *entry=av_scores_at(&highscores,i);
@@ -358,7 +395,15 @@ static unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
  }
  p=center(p,398,20,2,"FIRE OR SPACE TO START");if(save_failed)p=center(p,448,12,3,"SD SAVE FAILED - SCORE IN MEMORY ONLY");
  }else if(screen==INITIALS){p=center(p,25,32,3,"NEW HIGH SCORE!");{TextFormat tf; text_begin(&tf,line,sizeof line);text_uint(&tf,(unsigned long)(score),6,'0');text_add(&tf," POINTS");}p=center(p,85,20,2,line);p=center(p,135,20,1,"ENTER YOUR INITIALS");
- for(int i=0;i<3;i++){line[0]=initials[i];line[1]=0;int x=244+i*60;p=vectorfont_append(p,x,205,48,i==position?3:2,line);if(i==position){p=colour(p,3);p=plot(p,4,x+6,270);p=plot(p,1,10,-10);p=plot(p,1,10,10);}}
+ for(int i=0;i<3;i++){
+  line[0]=initials[i];line[1]=0;
+  int x=layout.initial[i];
+  p=vectorfont_append(p,x,205,48,i==position?3:2,line);
+  if(i==position){
+   p=colour(p,3);p=plot(p,4,x+layout.caret_offset,270);
+   p=plot(p,1,layout.caret_half,-10);p=plot(p,1,layout.caret_half,10);
+  }
+ }
  p=center(p,320,12,1,"UP/DOWN: LETTER  LEFT/RIGHT: POSITION");p=center(p,365,20,2,"FIRE / SPACE: NEXT / SAVE");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"AUTO SAVE IN ");text_uint(&tf,(unsigned long)((INITIALS_TIMEOUT-initials_idle+59)/60),2,' ');text_add(&tf," SEC");}p=center(p,425,12,1,line);}
  *p++=23;*p++=0;*p++=0xc3;return p-cmd;}
 
@@ -481,13 +526,14 @@ static void run_interactive(void){
 
 int main(int argc,char **argv){
  int parsed=options_parse(argc,argv);if(parsed)return parsed<0?1:0;
+ if(!init_layout())return 1;
  startup_config=options;
  bool synced=false;
  av_vdp_init(&transport);
  if(!av_vdp_enter(&transport))goto leave;
  vdp_define_colour(0,255,0,0,0);vdp_define_colour(1,255,170,170,170);vdp_define_colour(2,255,255,255,255);vdp_define_colour(3,255,255,0,0);
  init();init_ufo();init_hud_ship();
- bool ready=vectorfont_init(&transport);
+ bool ready=vectorfont_init(&transport,&layout.display);
  if(!ready)goto cleanup;
  if(options.sound&&!sound_init(&transport)){
   ready=false;

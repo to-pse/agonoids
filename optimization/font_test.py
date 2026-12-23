@@ -147,7 +147,9 @@ def exercise(loader, old):
     hook.value = ct.cast(write, ct.c_void_p).value
     try:
         call('av_vdp_init', addr['transport'])
-        call('vectorfont_init', *([] if old else [addr['transport']]))
+        display = 0x81000
+        ram[display] = 0  # av_display.wide = false
+        call('vectorfont_init', *([] if old else [addr['transport'], display]))
         glyphs = programs(wire, old)
         wire.clear()
         named = {v: k for k, v in ids(old).items()}
@@ -180,13 +182,17 @@ def exercise(loader, old):
         hook.value = None
 
 
-def snapshot(addr, sections):
-    # Compare all mutable main.o state except the separately checked transport
-    # and frame buffer. Include the options snapshot outside main.o.
+def snapshot(addr, sections, *, simulation=False):
+    # Transport, display layout and frame bytes are checked on the wire.
+    # For cross-aspect comparisons skip the shape upload scratch as well.
     p, size = sections['bss']
-    assert addr['transport'] == p+21 and addr['cmd'] == p+29
+    assert addr['transport'] == p+21
+    assert addr['cmd'] == p+29+(79 if 'layout' in addr else 0)
     d, n = sections['data']
-    start = p+29+4096
+    start = addr['cmd']+4096
+    if simulation:
+        assert start == addr['shape'] and start+80 == addr['over']
+        start += 80
     state = ram[start:p+size]
     # Clang can place the one-byte UFO sound flag before the autopilot
     # instead of after the UFO counter. Keep its value in I11a's position.
@@ -197,7 +203,7 @@ def snapshot(addr, sections):
                         +ram[addr['options']:addr['options']+21])).digest()
 
 
-def screens(loader):
+def screens(loader, args=()):
     """Accelerate transitions after submission; leave packet generation intact."""
     addr, _, _ = loader('adl')
     pages = []
@@ -218,7 +224,7 @@ def screens(loader):
             ram[addr['score']:addr['score']+4] = b'\xff'*4
             ram[addr['lives']:addr['lives']+3] = word(101)
 
-    rc = run_game(addr, ['agonoids', '--no-sound', '--diag'], 5, frame, None, 0xffffff)
+    rc = run_game(addr, ['agonoids', '--no-sound', '--diag', *args], 5, frame, None, 0xffffff)
     assert rc & 0xffffff == 0 and [s for s, _ in pages] == [0, 1, 2, 3, 4]
     return [packet for _, packet in pages]
 

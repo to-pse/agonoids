@@ -39,7 +39,7 @@ endif
 
 AGONVEC_DIR ?= ../agonvec
 # scorestore brings in scorecodec, scores and decimal.
-override AGONVEC_MODULES := audio cli clock config input mos_env scorestore text_resident vdp
+override AGONVEC_MODULES := audio cli clock config display input mos_env scorestore text_resident vdp
 ifeq ($(BUILD),development)
 override AGONVEC_MODULES += benchmark_csv
 endif
@@ -74,7 +74,7 @@ $(OPTIONS_OBJS) $(OBJDIR)/highscore.o $(OBJDIR)/vectorfont.o $(OBJDIR)/sound.o $
 $(OBJDIR)/main.o $(OBJDIR)/sound.o: include/sound.h
 $(OBJDIR)/sound.o $(OBJDIR)/agonvec/audio.o: $(AV_HEADERS)/audio.h $(AV_HEADERS)/vdp.h $(AV_HEADERS)/clock.h
 $(OBJDIR)/agonvec/audio.o: $(AGONVEC_ROOT)/src/vdp_internal.h
-$(OBJDIR)/main.o $(OBJDIR)/vectorfont.o: include/vectorfont.h
+$(OBJDIR)/main.o $(OBJDIR)/vectorfont.o: include/vectorfont.h $(AV_HEADERS)/display.h
 TEXT_INTERNAL := src/plot_internal.h src/text_internal.h src/vdp_internal.h
 $(OBJDIR)/vectorfont.o $(addprefix $(OBJDIR)/agonvec/,$(addsuffix .o,display font plot resident text text_fields text_resident vdp)): \
   $(addprefix $(AV_HEADERS)/,$(addsuffix .h,display font plot resident text text_fields text_resident vdp clock)) \
