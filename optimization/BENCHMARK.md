@@ -21,7 +21,18 @@ RUNBIN /agonoids.bin --auto=fire --benchmark=w10 --benchmark-steps=600 --auto-ti
 
 `--lives`, `--no-ufo`, `--no-damping` and `--no-hyperspace` also apply. Manual inputs stay neutral, including in `--auto=off` and partially automated modes. Only Escape is read. Live diagnostics, loading scores, initials and saving are disabled even with `--diag` or `--highscore`.
 
-`REFERENCE` means unchanged effective settings. Changes to steps, seed, wave, lives, autopilot, timing, sound, UFOs, damping, hyperspace or effective aspect show `MODIFIED`. Benchmarks skip `AgonVec$Aspect`. Omit the option or use `--aspect=4:3` for the reference layout. `RUNBIN /agonoids.bin --benchmark=w1 --aspect=16:9` enables widescreen vector rendering; DONE and CSV `aspect_config` and `aspect_render` report `16:9`. The W1 state hash stays `10A1CA66`. Platform/emulator and host OS/architecture are reported separately (`unknown` when unavailable). See the [legacy equivalents](../README.md#fixed-tick-benchmark).
+`REFERENCE` means unchanged effective settings. Changes to steps, seed, wave, lives, autopilot, timing, sound, UFOs, damping, hyperspace or effective aspect show `MODIFIED`. Benchmarks skip `AgonVec$Aspect`. Omit the option or use `--aspect=4:3` for the reference layout. `RUNBIN /agonoids.bin --benchmark=w1 --aspect=16:9` enables widescreen vector rendering; DONE and CSV `aspect_config` and `aspect_render` report `16:9`. The W1 state hash stays `A8C05AB5`. Platform/emulator and host OS/architecture are reported separately (`unknown` when unavailable). See the [legacy equivalents](../README.md#fixed-tick-benchmark).
+
+### Reference sequences
+
+| Game | CSV `end_hash_kind` | W1 | W10 | One-life restart case |
+|---|---|---|---|---|
+| Current (I15a) | `ao_fnv1a32_le915_v2` | `A8C05AB5` | `282BCEED` | `586593F4` (10 game overs) |
+| Historical through I14 | `ao_fnv1a32_le913_v1` | `10A1CA66` | `1B78125C` | `EE70E643` (1 game over) |
+
+Both named profiles finish with zero game overs. I15a uses the shared AGONVEC RNG and multiply-high range mapping. The profile settings are unchanged, but object populations and collisions differ. Compare timings within one sequence and hash format. The historical photographs, binaries and measurements below use the original sequence.
+
+`make -C optimization rng-test CEMU="$CEMU"` checks the linked game and title streams, seed limits and restarts. It compares all 3,600 simulation steps and the final state across both aspect ratios with sound on and off. For historical cross-version `font-test`, `audio-test` and `aspect-test` packet comparisons use the matching pre-RNG checkout (`f57a95d`, I14); those tests require the original gameplay and title sequences.
 
 ## Benchmark CSV
 
@@ -113,7 +124,7 @@ The [Mode 129 calibration](../HANDOVER.md#empirical-performance-results) measure
 
 ## State and overhead
 
-After timing, [state_hash](../src/main.c#L334-L366) computes 32-bit FNV-1a (initial `0x811C9DC5`, prime `16777619`) on the [913-byte little-endian state](NATIVE24.md#state-format). It includes simulation and game-over counts, RNG, score, bonus, lives, wave, mass, end and hyperspace state, ship, body arrays including inactive slots, UFO timers and planner fields. It excludes time, frame count, rendering, sound and addresses. See the [post-increment workaround](POST-INCREMENT.md).
+After timing, [state_hash](../src/main.c#L452-L468) computes 32-bit FNV-1a (initial `0x811C9DC5`, prime `16777619`) on 915 little-endian bytes. Compared with the [historical 913-byte format](NATIVE24.md#state-format), the gameplay RNG now contributes two 16-bit words, `x` then `y`, after the two three-byte counters. Score, bonus, lives, wave, mass, end and hyperspace state, ship, body arrays including inactive slots, UFO timers and planner fields follow in the original order. The title stream, time, frame count, rendering, sound and addresses are excluded. See the [post-increment workaround](POST-INCREMENT.md).
 
 Each frame adds one clock read, counter and histogram updates and a window check. Division occurs at window close. In 120 isolated model calls per spacing (2, 4, 10, 16 ticks), regular calls cost 452–454 cycles, up to 1,661 on window closure. This excludes the caller, clock read and real I/O. Live control polling is skipped. Do not subtract a constant cost or combine these results with live photos.
 
@@ -121,6 +132,6 @@ Each frame adds one clock read, counter and histogram updates and a window check
 
 `make -C optimization font-test CEMU="$CEMU" I11A=/path/to/i11a` compares the linked Development game with the archived I11a `bin-development/agonoids.{bin,map}`. It verifies all four glyph banks, then translates only known glyph CALL operands when comparing menu, HUD and benchmark packets. The test also compares simulation snapshots, steps per frame, CSV measurements and the complete DONE page. `make -C optimization vdp-test CEMU="$CEMU"` exercises GP and Point failures. These CPU tests simulate MOS replies.
 
-`make -C optimization benchmark-test CEMU="$CEMU"` runs the [linked tests](benchmark_test.py) with [these prerequisites](STATUS.md#reproduction). REF and COMBO submit 3,600 frames, ADL 1,139 under synthetic delays of 2, 4, 8, 2, 18, 6 ticks. These are imposed schedules. Packets match at shared tick numbers; the independently computed hashes agree. Tests cover a single tick, cancellation after three frames, timer wrap, catch-up cap, short last batch, report, histogram and restart (seed 123, wave 10, one life, OFF/SLOW with sound: `EE70E643`).
+`make -C optimization benchmark-test CEMU="$CEMU"` runs the [linked tests](benchmark_test.py) with [these prerequisites](STATUS.md#reproduction). REF and COMBO submit 3,600 frames, ADL 1,139 under synthetic delays of 2, 4, 8, 2, 18, 6 ticks. These are imposed schedules. Packets match at shared tick numbers; the independently computed hashes agree. Tests cover a single tick, cancellation after three frames, timer wrap, catch-up cap, short last batch, report, histogram and restart (seed 123, wave 10, one life, OFF/SLOW with sound: `586593F4`).
 
 In the original integration check, 47 mutable `main.o` regions matched v0.2.0 by symbol over 1,200 interactive ticks per scenario, including commands and lengths. The historical scripts were also checked with `--version` on Fab CLI Console8 MOS 2.3.3 and Platform MOS 3.0.2. The photos show completed silent runs, not audio shutdown or cancellation.

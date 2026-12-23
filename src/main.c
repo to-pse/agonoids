@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <agonvec/clock.h>
 #include <agonvec/mos_input.h>
+#include <agonvec/rng.h>
 #include <agonvec/vdp.h>
 #include "../include/options.h"
 #ifdef AGONOIDS_DEVELOPMENT
@@ -122,9 +123,8 @@ static unsigned long score, bonus;
 static unsigned lives, level, wave_mass;
 static unsigned hyper_ticks, hyper_cool, hyper_down;
 static uint8_t over, released;
-static uint16_t rng=12345;
-static unsigned random16(void){rng^=(uint16_t)(rng<<7);rng^=rng>>9;rng^=(uint16_t)(rng<<8);return rng;}
-static int randrange(int n){return random16()%n;}
+static av_rng rng;
+static int randrange(uint16_t n){return av_rng_bounded(&rng,n);}
 static int16_t clamp(int v,int m){return v>m?m:v< -m?-m:v;}
 /* Signed ADL int for the step, not for storage. Even a full int16_t
  * velocity crosses at most one seam. A negative step also fails the
@@ -158,7 +158,7 @@ static void spawn(int k,int32_t x,int32_t y){for(int i=0;i<NR;i++)if(!rocks[i].l
 static void burst(int32_t x,int32_t y){int n=0;for(int i=0;i<NP&&n<6;i++)if(!parts[i].life){parts[i]=(Body){x,y,randrange(1001)-500,randrange(1001)-500,20,0};n++;}}
 static void respawn(int i){auto_set_timing(&autopilot,options.auto_timing);if(options.sound)sound_thrust_stop(i);hyper_ticks=hyper_cool=0;ships[i]=(Ship){.b={.x=320L*Q,.y=240L*Q,.life=1},.angle=0,.shield=120};}
 static void wave(void){unsigned n=level>4?10:2+2*level;wave_mass=n*4;for(unsigned i=0;i<n;i++)spawn(0,(40+(int)i*57)*(int)Q,(i&1?420L:50L)*Q);}
-static void newgame(void){auto_used=options.auto_mode!=AUTO_OFF;ufo_audio_stop();if(options.sound)sound_pulse_stop();for(int i=0;i<NR;i++)rocks[i].life=0;for(int i=0;i<NS;i++)shots[i].life=0;for(int i=0;i<NP;i++)parts[i].life=0;memset(&ufo,0,sizeof ufo);memset(enemy,0,sizeof enemy);ufo_wait=900;score=0;bonus=10000;lives=options.lives;level=options.start_wave;if(options.seed_set)rng=options.seed;over=0;released=0;hyper_down=0;respawn(0);wave();}
+static void newgame(void){auto_used=options.auto_mode!=AUTO_OFF;ufo_audio_stop();if(options.sound)sound_pulse_stop();for(int i=0;i<NR;i++)rocks[i].life=0;for(int i=0;i<NS;i++)shots[i].life=0;for(int i=0;i<NP;i++)parts[i].life=0;memset(&ufo,0,sizeof ufo);memset(enemy,0,sizeof enemy);ufo_wait=900;score=0;bonus=10000;lives=options.lives;level=options.start_wave;if(options.seed_set)av_rng_seed(&rng,options.seed);over=0;released=0;hyper_down=0;respawn(0);wave();}
 /* Q8 velocity, rounded toward zero; minimum decay avoids residual drift. */
 static int16_t damp(int16_t v){int m=v<0?-v:v;int d=(m+127)/200;if(!d&&m)d=1;return v<0?-(m-d):m-d;}
 static void award(unsigned points){score+=points;if(score>=bonus){lives++;bonus+=10000;if(options.sound)sound_extra_life();}}
@@ -302,14 +302,17 @@ static unsigned age, repeat_age, initials_idle;
 #define TITLE_ROCKS 5
 static Body title_rocks[TITLE_ROCKS];
 /* Independent PRNG: attract mode must not consume gameplay random numbers. */
-static uint16_t title_rng;
-static unsigned title_random(void){title_rng^=(uint16_t)(title_rng<<7);title_rng^=title_rng>>9;title_rng^=(uint16_t)(title_rng<<8);return title_rng;}
+static av_rng title_rng;
 static void title_init(void){
- if(!title_rng){title_rng=(uint16_t)getsysvar_time();if(!title_rng)title_rng=12345;}
+ /* Only the all-zero state is outside the seeded cycle. */
+ if(!title_rng.x&&!title_rng.y){
+  uint16_t seed=(uint16_t)getsysvar_time();
+  av_rng_seed(&title_rng,seed?seed:12345);
+ }
  for(int i=0;i<TITLE_ROCKS;i++){
-  unsigned a=title_random()%64;int speed=40+title_random()%81;
-  int32_t x=(int32_t)(title_random()%640)*Q;
-  int32_t y=(int32_t)(title_random()%480)*Q;
+  unsigned a=av_rng_bounded(&title_rng,64);int speed=40+av_rng_bounded(&title_rng,81);
+  int32_t x=(int32_t)av_rng_bounded(&title_rng,640)*Q;
+  int32_t y=(int32_t)av_rng_bounded(&title_rng,480)*Q;
   title_rocks[i]=(Body){x,y,(int16_t)((int32_t)dx[a]*speed/256),(int16_t)((int32_t)dy[a]*speed/256),1,0,0};
  }
 }
@@ -339,7 +342,7 @@ static void play_tick(unsigned b){
  if(options.sound){if(over||hyper_ticks)sound_thrust_stop(0);else sound_thrust(0,ships[0].thrust);}
  if(over)enter(GAMEOVER);
 }
-static void arcade_tick(const volatile uint8_t *map){
+static void arcade_tick(const volatile uint8_t *map,const uint32_t *poll_time){
  av_input_sample sample;
  av_mos_input_read(&sample,map);
  unsigned fire=start_buttons(&sample),fire_edge=fire&~previous_fire;previous_fire=fire;
@@ -360,7 +363,15 @@ static void arcade_tick(const volatile uint8_t *map){
  if(screen==PLAY){play_tick(b);return;}
  if(options.sound)sound_tick();
  if(screen==TITLE)for(int i=0;i<TITLE_ROCKS;i++)move(&title_rocks[i]);
- if(screen==TITLE||screen==SCORES){if(fire_edge){start_game(false);}else if(age>=480)enter(screen==TITLE?SCORES:TITLE);return;}
+ if(screen==TITLE||screen==SCORES){
+  if(fire_edge){
+   /* Only the first manual start sees the all-zero gameplay state. */
+   if(!options.seed_set&&!rng.x&&!rng.y)
+    av_rng_seed(&rng,(uint16_t)*poll_time^(uint16_t)(*poll_time>>16));
+   start_game(false);
+  }else if(age>=480)enter(screen==TITLE?SCORES:TITLE);
+  return;
+ }
  if(screen==GAMEOVER){if(age>=120){if(startup_config.auto_mode!=AUTO_OFF){start_game(true);return;}if(options.highscore&&!auto_used&&av_scores_rank(&highscores,score)>=0){position=0;memcpy(initials,"AAA",4);initials_idle=0;enter(INITIALS);}else enter(SCORES);}return;}
  unsigned dir=b&15;if(dir!=repeat_dir){repeat_dir=dir;repeat_age=0;}else if(dir){repeat_age++;if(repeat_age>=18&&(repeat_age-18)%5==0)edge|=dir;}
  if(edge&31)initials_idle=0;else initials_idle++;
@@ -407,8 +418,8 @@ static __attribute__((noinline)) unsigned menu_render(void){uint8_t *p=cmd;char 
  p=center(p,320,12,1,"UP/DOWN: LETTER  LEFT/RIGHT: POSITION");p=center(p,365,20,2,"FIRE / SPACE: NEXT / SAVE");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"AUTO SAVE IN ");text_uint(&tf,(unsigned long)((INITIALS_TIMEOUT-initials_idle+59)/60),2,' ');text_add(&tf," SEC");}p=center(p,425,12,1,line);}
  *p++=23;*p++=0;*p++=0xc3;return p-cmd;}
 
-/* Keep the full sample only to detect gaps outside the modular clock's
- * range. The clock owns step grouping, phase and the catch-up limit. */
+/* Keep the full sample for gap detection and the first manual start.
+ * The clock owns step grouping, phase and the catch-up limit. */
 typedef struct { av_clock sim; uint32_t previous; } GameClock;
 
 static uint32_t start_clock(GameClock *clock){
@@ -429,7 +440,7 @@ static uint8_t due_steps(GameClock *clock){
 }
 
 #ifdef AGONOIDS_DEVELOPMENT
-/* Benchmark 01: FNV-1a of the Stage 1 little-endian wire format.
+/* Benchmark 01: FNV-1a of the 915-byte v2 little-endian state.
  * Explicit widths, including signed values modulo 2^(8*n); no struct bytes. */
 static uint32_t hash_value(uint32_t hash,uint32_t value,unsigned n){
  for(unsigned i=0;i<n;++i){
@@ -448,7 +459,8 @@ static uint32_t hash_bodies(uint32_t hash,const Body *b,unsigned count){
 }
 static uint32_t state_hash(const Benchmark *b){
  uint32_t hash=2166136261UL;
- HASH(b->run.completed,3);HASH(b->game_overs,3);HASH(rng,2);HASH(score,4);HASH(bonus,4);
+ HASH(b->run.completed,3);HASH(b->game_overs,3);HASH(rng.x,2);HASH(rng.y,2);
+ HASH(score,4);HASH(bonus,4);
  HASH(lives,3);HASH(level,3);HASH(wave_mass,3);HASH(over,1);
  HASH(hyper_ticks,3);HASH(hyper_cool,3);HASH(hyper_down,3);
  hash=hash_bodies(hash,&ships[0].b,1);
@@ -503,7 +515,11 @@ static void run_interactive(void){
  av_mos_input_read(&initial,map);
  previous=game_buttons(&initial);previous_fire=start_buttons(&initial);
  auto_key_down=(map[8]&2)!=0;timing_key_down=(map[4]&8)!=0;diag_key_down=(map[6]&4)!=0;
- if(startup_config.auto_mode!=AUTO_OFF)start_game(true);else enter(TITLE);
+ if(startup_config.auto_mode!=AUTO_OFF){
+  /* Direct autostart has no input edge. Keep its continuous default stream. */
+  if(!options.seed_set)av_rng_seed(&rng,12345);
+  start_game(true);
+ }else enter(TITLE);
  if(!av_vdp_pixel(&transport,true))return;
  GameClock clock;
  uint32_t report=start_clock(&clock);unsigned frames=0,fps10=0;
@@ -511,7 +527,7 @@ static void run_interactive(void){
   uint8_t steps=due_steps(&clock);
   if(!steps)continue;
   while(steps--){
-   arcade_tick(map);
+   arcade_tick(map,&clock.previous);
    if(options.sound&&!sound_flush())return;
   }
   if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}

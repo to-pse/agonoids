@@ -9,6 +9,10 @@ from cpu import ram, read, word
 
 CLOCK = ct.CFUNCTYPE(ct.c_uint32)
 SWAP = b'\x17\x00\xc3'
+HASH_KIND = 'ao_fnv1a32_le915_v2'
+REFERENCE_HASH = {1: 'A8C05AB5', 10: '282BCEED'}
+ONE_STEP_HASH = 'C6ACE418'
+RESTART_HASH = '586593F4'
 
 
 def check_prefetch():
@@ -25,18 +29,24 @@ def check_prefetch():
     assert not called(play, sp)
 
 
-def state_hash(addr,ticks,ends):
-    # Independent byte ranges from the linked ADL symbols, not hash_bytes().
+def state_bytes(addr,ticks,ends):
+    # Historical images have one 16-bit state word. v2 includes x then y.
+    rng_size = 4 if 'av_rng_seed' in addr else 2
     data = word(ticks)+word(ends)
-    for name,size in [('rng',2),('score',4),('bonus',4),('lives',3),('level',3),
+    for name,size in [('rng',rng_size),('score',4),('bonus',4),('lives',3),('level',3),
                       ('wave_mass',3),('over',1),('hyper_ticks',3),('hyper_cool',3),
                       ('hyper_down',3),('ships',19),('rocks',420),('shots',60),
                       ('parts',240),('ufo',15),('enemy',90),('ufo_wait',3),
                       ('ufo_fire',3),('ufo_turn',3),('autopilot',25)]:
         start = addr[name]
         data += bytes(ram[start:start+size])
+    assert len(data) == 911 + rng_size
+    return data
+
+
+def state_hash(addr,ticks,ends):
     h = 2166136261
-    for byte in data:
+    for byte in state_bytes(addr,ticks,ends):
         h = (h ^ byte)*16777619 & 0xffffffff
     return f'{h:08X}'
 
@@ -151,7 +161,7 @@ def check_output_failure(budget):
 if __name__ == '__main__':
     check_prefetch()
     short = check('adl',['agonoids','--benchmark=1'],1)
-    assert list(short[0]) == [1] and short[1] == '8B21A49D'
+    assert list(short[0]) == [1] and short[1] == ONE_STEP_HASH
     assert 'SEED 123    START WAVE 1' in short[3] and 'AUTO FULL/FAST' in short[3]
     assert 'SOUND 0' in short[3] and 'SHORT RUN' in short[3]
     assert 'PROFILE w1 MODIFIED' in short[3]
@@ -169,12 +179,12 @@ if __name__ == '__main__':
             '--auto-timing=slow','--lives=1','--start-wave=10','--highscore','--diag']
     manual = check('adl',args,3600)
     assert manual[2] >= 1 and 'AUTO OFF/SLOW' in manual[3] and 'SOUND 1' in manual[3]
-    assert manual[1] == 'EE70E643' and 'PROFILE w1 MODIFIED' in manual[3]
+    assert manual[1:3] == (RESTART_HASH,10) and 'PROFILE w1 MODIFIED' in manual[3]
     for seed,wave in [(123,1),(4242,10)]:
         args = script_args(seed,wave,'b')
         assert '--benchmark=3600' in args
         ref = check('ref',args,3600)
-        assert ref[1:3] == ('10A1CA66' if wave == 1 else '1B78125C',0)
+        assert ref[1:3] == (REFERENCE_HASH[wave],0)
         assert f'SEED {seed}    START WAVE {wave}' in ref[3] and 'AUTO FULL/FAST' in ref[3]
         for variant,delays in [('adl',(2,4,8,2,18,6)),('combo',(2,))]:
             run = check(variant,args,3600,delays)

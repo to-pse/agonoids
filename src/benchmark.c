@@ -173,7 +173,7 @@ static bool sample(const void *ctx, uint8_t index, av_bcsv_row *r) {
     r->window_ticks = BENCH_HZ;
     r->window_count = b->windows;
     if (measured == BENCH_OK) {
-        r->end_hash_kind = "ao_fnv1a32_le913_v1";
+        r->end_hash_kind = "ao_fnv1a32_le915_v2";
         r->end_hash = (av_bcsv_number){b->hash, true};
     }
     return true;

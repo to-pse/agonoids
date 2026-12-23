@@ -39,7 +39,7 @@ endif
 
 AGONVEC_DIR ?= ../agonvec
 # scorestore brings in scorecodec, scores and decimal.
-override AGONVEC_MODULES := audio cli clock config display input mos_env scorestore text_resident vdp
+override AGONVEC_MODULES := audio cli clock config display input mos_env rng scorestore text_resident vdp
 ifeq ($(BUILD),development)
 override AGONVEC_MODULES += benchmark_csv
 endif
@@ -100,6 +100,7 @@ $(OBJDIR)/agonvec/%.o: $(AGONVEC_ROOT)/src/%.asm
 
 $(OBJDIR)/main.o: private CFLAGS += $(HIT_FLAG)
 $(OBJDIR)/main.o: include/hit.h $(AV_HEADERS)/input.h $(AV_HEADERS)/mos_input.h
+$(OBJDIR)/main.o: $(AV_HEADERS)/rng.h
 $(OBJDIR)/main.o $(OBJDIR)/agonvec/clock.o $(OBJDIR)/agonvec/vdp.o: $(AV_HEADERS)/clock.h
 $(OBJDIR)/main.o $(OBJDIR)/agonvec/vdp.o: $(AV_HEADERS)/vdp.h
 $(OBJDIR)/agonvec/vdp.o: $(AV_HEADERS)/mos_clock.h

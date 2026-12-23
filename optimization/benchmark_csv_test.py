@@ -6,7 +6,8 @@ import ctypes as ct
 from itertools import cycle
 import re
 
-from benchmark_test import CLOCK, called, state_hash
+from benchmark_test import (CLOCK, HASH_KIND, ONE_STEP_HASH, REFERENCE_HASH,
+                            RESTART_HASH, called, state_hash)
 from cpu import cpu, ram, read, word
 from game_trace import HIT, HOOK, KEYMAP, load_game, run_game
 
@@ -167,12 +168,14 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
 
 
 def references():
-    for wave, seed, digest in [(1, 123, '10A1CA66'), (10, 4242, '1B78125C')]:
+    for wave, seed in [(1, 123), (10, 4242)]:
+        digest = REFERENCE_HASH[wave]
         args = [f'--benchmark=w{wave}']
         packets, row, output, _, depth, end = capture(args)
         off = capture([*args, '--no-benchmark-csv'])
         assert packets == off[0] and end == off[-1] == digest
         assert output == 'Benchmark OK\nCSV OK /agonoids-bench-v2-000001.csv\n'
+        assert row['end_hash_kind'] == HASH_KIND
         assert row['end_hash'] == str(int(digest, 16)) and row['ao_game_overs'] == '0'
         assert row['seed'] == str(seed) and row['reference'] == 'REFERENCE'
         assert row['ao_selection'] == 'named' and row['ao_controller'] == 'COMPLETE'
@@ -216,7 +219,7 @@ def clock_cases():
         base = 1 + gap
         samples = [0, 1, base, base+1, base+2, base+3]
         packets, row, *_ = capture(['--benchmark=1'], samples=samples)
-        assert len(packets) == 2 and row['end_hash'] == str(0x8B21A49D)
+        assert len(packets) == 2 and row['end_hash'] == str(int(ONE_STEP_HASH, 16))
         assert int(row['ticks']) == base+3 and row['ao_dt16plus'] == '1'
 
 
@@ -264,7 +267,7 @@ def edge_cases():
     assert bad[2].startswith('Benchmark OK\nCSV ERR SHORT_WRITE ')
     restart = capture(['--benchmark=3600', '--auto=off', '--sound', '--seed=123',
                        '--auto-timing=slow', '--lives=1', '--start-wave=10'], (2,))
-    assert restart[1]['ao_game_overs'] == '1' and restart[-1] == 'EE70E643'
+    assert restart[1]['ao_game_overs'] == '10' and restart[-1] == RESTART_HASH
     assert int(restart[1]['end_hash']) == int(restart[-1], 16)
 
 

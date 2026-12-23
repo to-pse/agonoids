@@ -80,20 +80,26 @@ RUN . --auto=full --auto-timing=relaxed
 
 A non-OFF startup mode skips the title and restarts automatically after the two-second GAME OVER display. Each restart restores the original command-line options; an explicit seed is reapplied, otherwise the gameplay PRNG continues. Escape exits. Use `--auto=off|evade|fire|full` and `--auto-timing=fast|relaxed|slow` to select startup settings.
 
+Without `--seed`, the first Space or joystick Fire 1 press that starts a game from the title or scores screen seeds AGONVEC's gameplay generator. The game XORs the two 16-bit halves of the current MOS clock sample. Later games continue the same stream. Timing does not guarantee entropy: different times can produce the same seed. The title animation uses a separate stream, and draws before any user input can be deterministic. A direct `--auto` start skips the menu and still uses 12345 once per launch.
+
+For reproducible games, `--seed=N` accepts 1–65535 and reapplies the seed at each new game. Benchmarks use their fixed profile seeds unless overridden. Replays from builds through I14 use a different random sequence.
+
 ## Fixed-tick benchmark
 
 Copy `bin-development/agonoids.bin` to the SD root and choose one MOS command. Release rejects all benchmark options.
 
 | Scenario | Profile | Equivalent legacy run | Expected state hash |
 |---|---|---|---|
-| Wave 1 | `RUNBIN /agonoids.bin --benchmark=w1` | `RUNBIN /agonoids.bin --benchmark=3600` | `10A1CA66` |
-| Wave 10 | `RUNBIN /agonoids.bin --benchmark=w10` | `RUNBIN /agonoids.bin --benchmark=3600 --seed=4242 --start-wave=10` | `1B78125C` |
+| Wave 1 | `RUNBIN /agonoids.bin --benchmark=w1` | `RUNBIN /agonoids.bin --benchmark=3600` | `A8C05AB5` |
+| Wave 10 | `RUNBIN /agonoids.bin --benchmark=w10` | `RUNBIN /agonoids.bin --benchmark=3600 --seed=4242 --start-wave=10` | `282BCEED` |
+
+These are `ao_fnv1a32_le915_v2` hashes. Historical `ao_fnv1a32_le913_v1` references through I14 are `10A1CA66` (W1) and `1B78125C` (W10).
 
 `--benchmark` selects `w1` (seed 123); `w10` uses seed 4242. Both run 3,600 simulation steps with three lives, FULL/FAST and sound off. Use `--benchmark-steps=N` to change the budget (1–1,000,000). Legacy `--benchmark=N` sets a `w1` budget and cannot be mixed with profile or step options. The legacy wave-10 command therefore shows `w1 MODIFIED` with the same simulation as `w10 REFERENCE`.
 
 Explicit game options override defaults in any order. Live diagnostics and high scores are disabled. Escape cancels a run or closes its results page. Compare hashes for identical settings; the number of submitted frames may differ.
 
-Benchmarks skip `AgonVec$Aspect`. These W1 commands select the reference layout and the widescreen layout (`MODIFIED`), respectively. Both expect `10A1CA66`.
+Benchmarks skip `AgonVec$Aspect`. These W1 commands select the reference layout and the widescreen layout (`MODIFIED`), respectively. Both expect `A8C05AB5`.
 
 ```text
 RUNBIN /agonoids.bin --benchmark=w1 --aspect=4:3
