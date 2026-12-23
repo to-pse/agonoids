@@ -76,13 +76,13 @@ static Ship ships[2];
 static Body ufo, enemy[NU];
 static unsigned ufo_wait,ufo_fire,ufo_turn,ufo_sound;
 static unsigned ufo_audio_active;
-static void ufo_audio_stop(void){if(ufo_audio_active){vdp_audio_set_volume(4,0);vdp_audio_reset_channel(4);ufo_audio_active=0;}}
+static void ufo_audio_stop(void){if(ufo_audio_active){sound_ufo_stop();ufo_audio_active=0;}}
 static void ufo_audio_tick(void){
  static const unsigned low[]={180,200,230,270,320,270,230,200};
  static const unsigned high[]={600,700,850,1000,850,700};
  if(!options.sound)return;
- if(!ufo_audio_active){vdp_audio_set_waveform(4,ufo.kind?VDP_AUDIO_WAVEFORM_SQUARE:VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_play_note(4,ufo.kind?18:30,ufo.kind?high[0]:low[0],65535);ufo_audio_active=1;ufo_sound=0;}
- else {unsigned step=ufo.kind?3:6;if(++ufo_sound>=step*(ufo.kind?6:8))ufo_sound=0;if(ufo_sound%step==0)vdp_audio_set_frequency(4,ufo.kind?high[ufo_sound/step]:low[ufo_sound/step]);}
+ if(!ufo_audio_active){sound_ufo_start(ufo.kind,ufo.kind?high[0]:low[0]);ufo_audio_active=1;ufo_sound=0;}
+ else {unsigned step=ufo.kind?3:6;if(++ufo_sound>=step*(ufo.kind?6:8))ufo_sound=0;if(ufo_sound%step==0)sound_ufo_frequency(ufo.kind?high[ufo_sound/step]:low[ufo_sound/step]);}
 }
 
 static unsigned long score, bonus;
@@ -148,7 +148,7 @@ static void update_ufo(Ship *s){
   int x=((int)s->b.x-(int)ufo.x)/(int)Q,y=((int)s->b.y-(int)ufo.y)/(int)Q;
   int best=INT_MIN;
   for(int k=0;k<64;k++){int dot=x*dx[k]+y*dy[k];if(dot>best){best=dot;a=k;}}
-  int spread=level<=3?8:level<=6?6:level<=9?4:3;a=(a+64+randrange(2*spread+1)-spread)&63;}for(int i=0;i<NU;i++)if(!enemy[i].life){enemy[i]=(Body){ufo.x,ufo.y,dx[a]*5,dy[a]*5,100,0,0};if(options.sound)vdp_audio_play_note(5,35,600,70);break;}ufo_fire=ufo.kind?48+randrange(43):90+randrange(61);}
+  int spread=level<=3?8:level<=6?6:level<=9?4:3;a=(a+64+randrange(2*spread+1)-spread)&63;}for(int i=0;i<NU;i++)if(!enemy[i].life){enemy[i]=(Body){ufo.x,ufo.y,dx[a]*5,dy[a]*5,100,0,0};if(options.sound)sound_ufo_shoot();break;}ufo_fire=ufo.kind?48+randrange(43):90+randrange(61);}
  for(int i=0;i<NS;i++)if(shots[i].life&&hit(&shots[i],&ufo,HIT_SHOT_UFO(ufo.kind))){shots[i].life=0;award(ufo.kind?1000:200);kill_ufo();break;}
  }}
  /* UFO hull and enemy projectiles collide with rocks, without score credit. */
@@ -161,7 +161,7 @@ static void update(unsigned bmask){
  Ship *s=&ships[0];Body *b=&s->b;
  unsigned down=(bmask&2)!=0;
  if(hyper_cool)hyper_cool--;
- if(options.hyperspace&&down&&!hyper_down&&!hyper_cool&&!hyper_ticks){burst(b->x,b->y);hyper_ticks=15;hyper_cool=180;b->vx=b->vy=0;s->thrust=0;if(options.sound)vdp_audio_play_note(6,45,950,250);}
+ if(options.hyperspace&&down&&!hyper_down&&!hyper_cool&&!hyper_ticks){burst(b->x,b->y);hyper_ticks=15;hyper_cool=180;b->vx=b->vy=0;s->thrust=0;if(options.sound)sound_hyperspace();}
  hyper_down=down;
  if(hyper_ticks){if(!--hyper_ticks){auto_set_timing(&autopilot,options.auto_timing);b->x=randrange(640)*(int)Q;b->y=randrange(480)*(int)Q;s->shield=0;burst(b->x,b->y);}}else{
  s->angle=(s->angle+((bmask&8)!=0)-((bmask&4)!=0))&63;
@@ -434,6 +434,7 @@ static size_t run_benchmark(Benchmark *b){
   for(;steps&&av_benchmark_can_step(&b->run);--steps){
    if(over)start_game(true); /* no menu or idle ticks between rounds */
    play_tick(0);
+   if(options.sound&&!sound_flush())return 0;
    if(over)++b->game_overs;
    av_benchmark_step_done(&b->run);
   }
@@ -464,10 +465,13 @@ static void run_interactive(void){
  while(vdp_getKeyCode()!=27){
   uint8_t steps=due_steps(&clock);
   if(!steps)continue;
-  while(steps--)arcade_tick(map);
+  while(steps--){
+   arcade_tick(map);
+   if(options.sound&&!sound_flush())return;
+  }
   if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}
   unsigned n=(screen==PLAY||screen==GAMEOVER)?render():menu_render();
-  if(!submit(n))continue;
+  if(!submit(n)){if(transport.status!=AV_VDP_OK)return;continue;}
   if(options.diagnostics&&screen==PLAY){
    frames++;uint32_t now=getsysvar_time();
    if(now-report>=120){fps10=(unsigned)((uint32_t)frames*1200/(now-report));diag_report(fps10);frames=0;report=now;}
@@ -483,11 +487,12 @@ int main(int argc,char **argv){
  if(!av_vdp_enter(&transport))goto leave;
  vdp_define_colour(0,255,0,0,0);vdp_define_colour(1,255,170,170,170);vdp_define_colour(2,255,255,255,255);vdp_define_colour(3,255,255,0,0);
  init();init_ufo();init_hud_ship();
- bool fonts=vectorfont_init(&transport);
- if(!fonts)goto cleanup;
- if(options.sound){
-  sound_init();vdp_audio_enable_channel(4);vdp_audio_enable_channel(5);vdp_audio_enable_channel(6);
-  vdp_audio_set_waveform(6,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(4,VDP_AUDIO_WAVEFORM_TRIANGLE);vdp_audio_set_waveform(5,VDP_AUDIO_WAVEFORM_SQUARE);
+ bool ready=vectorfont_init(&transport);
+ if(!ready)goto cleanup;
+ if(options.sound&&!sound_init(&transport)){
+  ready=false;
+  sound_shutdown(); /* Release only the confirmed prefix, even on failure. */
+  goto cleanup;
  }
 #ifdef AGONOIDS_DEVELOPMENT
  Benchmark result;
@@ -500,9 +505,9 @@ int main(int argc,char **argv){
  }else
 #endif
   run_interactive();
- /* A failed setup fence is sticky. Do not retry it or start reporting. */
+ /* Release before DONE. A failed fence permits only the owner's emergency stop. */
+ if(options.sound&&!sound_shutdown()){ready=false;goto cleanup;}
  if(transport.status!=AV_VDP_OK)goto leave;
- if(options.sound){ufo_audio_stop();sound_shutdown();vdp_audio_disable_channel(4);vdp_audio_disable_channel(5);vdp_audio_disable_channel(6);}
 #ifdef AGONOIDS_DEVELOPMENT
  if(benchmark_config.profile){
   if(report&&!submit(report)){result.status=BENCH_RESULT_TEXT;report=0;}
@@ -520,7 +525,7 @@ cleanup:
   for(int i=0;i<9;i++)vdp_adv_clear_buffer(BASE+i);
   for(int i=0;i<128;i++)vdp_adv_clear_buffer(SHIP+i);
   vdp_adv_clear_buffer(UFO);vdp_adv_clear_buffer(UFO+1);vdp_adv_clear_buffer(HUD_SHIP);
-  synced=fonts;
+  synced=ready;
  }
 leave:
  /* Leave attempts text mode even after a timeout and preserves its cause. */

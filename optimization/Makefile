@@ -136,7 +136,12 @@ renderer-test: renderer build-cpu
 trace: games game-combo build-cpu
 	python3 -B game_trace.py
 
-.PHONY: input-test highscore-test vdp-test font-test
+.PHONY: input-test highscore-test vdp-test font-test audio-test
+audio-test: build-cpu
+	$(MAKE) -C .. BUILD=release
+	$(MAKE) -C .. BUILD=development
+	python3 -B audio_test.py $(if $(I12B),"$(I12B)")
+
 input-test: games build-cpu
 	python3 -B input_test.py
 

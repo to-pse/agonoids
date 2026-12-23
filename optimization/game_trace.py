@@ -17,6 +17,7 @@ VDP_ENTER = b'\x16\x81\x17\0\xc0\0\x17\x01\0'
 VDP_FENCE = b'\x17\0\xca\x17\0\x84\0\0\0\0'
 VDP_LEAVE = b'\x16\0\x17\x01\x01'
 VDP_GP = b'\x17\0\x80'
+VDP_AUDIO = b'\x17\0\x85'
 
 
 def called(pc, sp):
@@ -108,7 +109,7 @@ def script_args(seed, wave, prefix=''):
     return args
 
 
-def run_game(addr, args, limit, frame, hook, hook_pc, clock=None, raw_vdp=False):
+def run_game(addr, args, limit, frame, hook, hook_pc, clock=None, raw_vdp=False, wire=None):
     ct.c_uint32.in_dll(cpu,'frame_limit').value = limit
     ptr = 0x80100
     for i,arg in enumerate(args):
@@ -122,6 +123,9 @@ def run_game(addr, args, limit, frame, hook, hook_pc, clock=None, raw_vdp=False)
     def output(sp, cycles):
         if not mos_write(addr, sp):
             return
+        if wire:
+            p, n = read(sp+3), read(sp+6)
+            wire(bytes(ram[p:p+n]))
         if not raw_vdp and 'av_vdp_pixel' in addr:
             p, n = read(sp+3), read(sp+6)
             if p != addr['cmd']:
@@ -129,6 +133,9 @@ def run_game(addr, args, limit, frame, hook, hook_pc, clock=None, raw_vdp=False)
                     ram[SYSVARS+4] |= 4  # synchronous point reply in the CPU model
                 elif n == 4 and bytes(ram[p:p+3]) == VDP_GP:
                     ram[SYSVARS+0x37] = ram[p+3]
+                elif n >= 5 and bytes(ram[p:p+3]) == VDP_AUDIO:
+                    ram[SYSVARS+13:SYSVARS+15] = bytes([ram[p+3], 1])
+                    ram[SYSVARS+4] |= 8
                 return
         frame(sp, cycles)
 

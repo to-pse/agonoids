@@ -186,7 +186,14 @@ def snapshot(addr, sections):
     p, size = sections['bss']
     assert addr['transport'] == p+21 and addr['cmd'] == p+29
     d, n = sections['data']
-    return sha256(bytes(ram[d:d+n]+ram[p:p+21]+ram[p+29+4096:p+size]
+    start = p+29+4096
+    state = ram[start:p+size]
+    # Clang can place the one-byte UFO sound flag before the autopilot
+    # instead of after the UFO counter. Keep its value in I11a's position.
+    if addr.get('ufo_audio_active') == addr['autopilot']-1:
+        flag = state.pop(addr['ufo_audio_active']-start)
+        state.insert(addr['ufo_sound']+3-start-1, flag)
+    return sha256(bytes(ram[d:d+n]+ram[p:p+21]+state
                         +ram[addr['options']:addr['options']+21])).digest()
 
 

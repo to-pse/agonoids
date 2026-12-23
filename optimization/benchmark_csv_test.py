@@ -27,7 +27,7 @@ def decode(data):
 
 
 def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=None,
-            loader=load_game, observe=None):
+            loader=load_game, observe=None, wire=None):
     addr, sections, cmd = loader(variant)
     # All keys and both active-low joysticks pressed. Only the separate
     # Esc poll may affect a benchmark, even in a manual-control profile.
@@ -121,7 +121,7 @@ def capture(args, delays=DELAY, fault=None, abort=None, variant='adl', samples=N
     probe_hook.value = ct.cast(probe, ct.c_void_p).value
     try:
         rc = run_game(addr, ['agonoids', *args], abort if abort is not None else 4000,
-                      frame, tick, addr['play_tick'], clock) & 0xffffff
+                      frame, tick, addr['play_tick'], clock, wire=wire) & 0xffffff
     finally:
         probe_hook.value = None
         for pc in entries:

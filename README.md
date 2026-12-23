@@ -29,6 +29,8 @@ Maps are beside the binaries. Switch profiles without cleaning. `make clean` and
 
 The game reserves VDP IDs 5200–5387 exclusively for its four resident font banks and overwrites their contents. One GP reply per bank confirms command progress at setup and release, not the contents of individual glyphs. The game also waits for a VDP point reply after setup and before freeing drawing programs on exit. On a timeout or unexpected reply it stops, leaves unconfirmed programs alone and attempts to restore text mode and the cursor once. The wait is bounded, but a blocked MOS write itself cannot be interrupted. A fully unresponsive VDP may not display the error.
 
+With sound enabled, the game takes over VDP audio channels 0–9 and checks their setup replies before play. A new effect can interrupt the previous note on the same channel. On exit the game silences the channels, removes their envelopes and sets square waves. Use `--no-sound` to leave the channels untouched.
+
 Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, Fire 1 shoots, down hyperspace. Escape exits. On the title or high-score screen, press Fire 1 to select that port and start. Port 1 is the default and wins simultaneous presses. The other joystick is ignored during play. Fire 2 is unused. Arrow keys and Space work alongside the selected joystick. Space starts without switching ports, fires and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
 
 On MOS 3.0+, `--aspect=4:3` or `--aspect=16:9` overrides `AgonVec$Aspect` (default `4:3`). Benchmarks skip this environment variable. The setting is recorded at startup; **rendering remains 640×480 in 4:3** even when 16:9 is selected.
