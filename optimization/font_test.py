@@ -215,7 +215,7 @@ def screens(loader, args=()):
         pages.append((screen, bytes(ram[p:p+n])))
         ram[KEYMAP+12] = 4 if screen == 1 else 0  # Space on SCORES
         if screen == 0:
-            ram[addr['age']:addr['age']+3] = word(479)
+            ram[addr['age']:addr['age']+3] = word(599 if 'leave_demo' in addr else 479)
         elif screen == 2:
             # Last GAME OVER frames with a ten-digit score and EXTRA lives.
             ram[addr['over']] = 1

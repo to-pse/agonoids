@@ -136,11 +136,11 @@ renderer-test: renderer build-cpu
 trace: games game-combo build-cpu
 	python3 -B game_trace.py
 
-.PHONY: input-test highscore-test vdp-test font-test audio-test aspect-test rng-test
-rng-test: build-cpu
+.PHONY: input-test highscore-test vdp-test font-test audio-test aspect-test rng-test attract-test
+rng-test attract-test: build-cpu
 	$(MAKE) -C .. BUILD=release
 	$(MAKE) -C .. BUILD=development
-	python3 -B rng_test.py
+	python3 -B $(subst -test,_test,$@).py
 
 aspect-test: build-cpu
 	$(MAKE) -C .. BUILD=development

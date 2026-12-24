@@ -61,8 +61,8 @@ Copyright (c) 2026 Tobias Erichsen. See LICENSES/MIT.txt and CLEANROOM.md.
 ## Binary distribution
 
 Binary distributions include applicable license texts and notices.
-Corresponding application source and build files are available at
-https://github.com/to-pse/agonoids/tree/v0.2.1
+Corresponding application source and build files for the 0.2.2 release:
+https://github.com/to-pse/agonoids/tree/v0.2.2
 
 Unmodified runtime source and build files are available at
 https://github.com/AgonPlatform/agondev/tree/43b66c104c5b99a3048a4905f6dd8c8e1f8d2af3

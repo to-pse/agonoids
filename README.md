@@ -1,4 +1,4 @@
-# AGONOIDS 0.2.1
+# AGONOIDS 0.2.2
 
 Original vector arcade space game for Agon Console8. Native eZ80 C, existing VDP firmware, Atari joystick and keyboard controls.
 
@@ -14,7 +14,7 @@ The title preview renders the 0.2.1 game's VDP commands in software. The gamepla
 
 ## Download and play
 
-Download `agonoids-0.2.1.zip` and its `.sha256` file from [GitHub Releases](https://github.com/to-pse/agonoids/releases). Run `sha256sum -c agonoids-0.2.1.zip.sha256` in the download directory to verify it. Extract `agonoids.bin` to the root of the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts. Existing 0.2.0 high scores use the same format.
+Find published builds on [GitHub Releases](https://github.com/to-pse/agonoids/releases). For 0.2.2, download `agonoids-0.2.2.zip` and its `.sha256` file. Run `sha256sum -c agonoids-0.2.2.zip.sha256` in the download directory to verify it. Extract `agonoids.bin` to the root of the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts. See [High scores](#high-scores-in-this-source-build) before switching between versions.
 
 ## Build and play
 
@@ -31,7 +31,7 @@ The game reserves VDP IDs 5200–5387 exclusively for its four resident font ban
 
 With sound enabled, the game takes over VDP audio channels 0–9 and checks their setup replies before play. A new effect can interrupt the previous note on the same channel. On exit the game silences the channels, removes their envelopes and sets square waves. Use `--no-sound` to leave the channels untouched.
 
-Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, Fire 1 shoots, down hyperspace. Escape exits. On the title or high-score screen, press Fire 1 to select that port and start. Port 1 is the default and wins simultaneous presses. The other joystick is ignored during play. Fire 2 is unused. Arrow keys and Space work alongside the selected joystick. Space starts without switching ports, fires and confirms highscore initials. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
+Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrust, Fire 1 shoots, down hyperspace. Escape exits. Press Fire 1 on either joystick to select that port and start from the title, high scores or demo. Port 1 is the default and wins simultaneous presses. The other joystick is ignored during play. Fire 2 is unused. Arrow keys and Space work alongside the selected joystick. Space starts without switching ports, fires and confirms highscore initials. Release the start button or Space before firing. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
 
 ### Display aspect
 
@@ -60,6 +60,8 @@ The next regular save writes `AGONVEC-HIGHSCORES-1` for `AGONOIDS` and keeps the
 
 ## Autopilot and demonstrations
 
+Left alone, the game shows the title for 10 seconds, high scores for 10 seconds and a silent demo for up to 30 seconds. **FIRE OR SPACE TO START** blinks near the bottom of the screen during the demo. The demo uses FULL/FAST, wave 1, three lives and fixed seed 123. A game over or timeout returns to the title. Demo scores never enter the table. Starting from the demo gives you a fresh game with your own settings and random stream.
+
 Press A during gameplay to cycle OFF, EVADE (automatic flight without firing), FIRE (automatic aim and fire, manual thrust and hyperspace), and FULL (combined flight and fire). Any use of automation disqualifies that game from highscores, even if subsequently disabled.
 
 Press T to cycle timing profiles:
@@ -80,7 +82,7 @@ RUN . --auto=full --auto-timing=relaxed
 
 A non-OFF startup mode skips the title and restarts automatically after the two-second GAME OVER display. Each restart restores the original command-line options; an explicit seed is reapplied, otherwise the gameplay PRNG continues. Escape exits. Use `--auto=off|evade|fire|full` and `--auto-timing=fast|relaxed|slow` to select startup settings.
 
-Without `--seed`, the first Space or joystick Fire 1 press that starts a game from the title or scores screen seeds AGONVEC's gameplay generator. The game XORs the two 16-bit halves of the current MOS clock sample. Later games continue the same stream. Timing does not guarantee entropy: different times can produce the same seed. The title animation uses a separate stream, and draws before any user input can be deterministic. A direct `--auto` start skips the menu and still uses 12345 once per launch.
+Without `--seed`, the first Space or joystick Fire 1 press that starts a game from any attract phase seeds AGONVEC's gameplay generator. The game XORs the two 16-bit halves of the current MOS clock sample. Later games continue the same stream, even after a demo. Timing does not guarantee entropy: different times can produce the same seed. The title animation uses a separate stream, and draws before any user input can be deterministic. A direct `--auto` start skips the attract cycle and still uses 12345 once per launch.
 
 For reproducible games, `--seed=N` accepts 1–65535 and reapplies the seed at each new game. Benchmarks use their fixed profile seeds unless overridden. Replays from builds through I14 use a different random sequence.
 
@@ -112,7 +114,9 @@ See the [performance summary](optimization/STATUS.md) for all three stages and t
 
 ## Release and development
 
-Version 0.2.1 speeds up collisions, physics and drawing, adds repeatable benchmarks and centers punctuation in the vector font. In the wave-10 Console8 runs the original C reference with the benchmark submitted 32.48 frames/s; the final optimization stage submitted 37.25. Intervals of at least eight MOS ticks fell from 87 to 29. These are individual runs, not a direct test of the 0.2.0 release or a measurement of monitor refresh.
+Version 0.2.2 integrates AGONVEC and AGONRUNTIME-ADDON, adds widescreen support and seeds manual games from the start input. See the [changelog](CHANGELOG.md) for changes since 0.2.1.
+
+The historical wave-10 Console8 runs measured the optimizations introduced in 0.2.1. The original C reference with the benchmark submitted 32.48 frames/s; the final optimization stage submitted 37.25. Intervals of at least eight MOS ticks fell from 87 to 29. These are individual runs, not measurements of 0.2.2 or monitor refresh.
 
 Both profiles use AgonDev 0.23 `-Oz`, ADL collisions, native 24-bit physics intermediates and the optimized renderer. Add `HIT=ref` or `HIT=combo` to either build for the C collision variants `ago-ref.bin` and `ago-combo.bin`.
 

@@ -67,7 +67,7 @@ def play(sequence, initial=IDLE):
 
 
 def check():
-    for wait, screen in [(0, 0), (480, 1)]:  # TITLE, SCORES
+    for wait, screen in [(0, 0), (600, 1)]:  # TITLE, SCORES
         for start, port in [((FIRE, 0, ''), 1), ((0, FIRE, ''), 2),
                             ((FIRE, FIRE, ''), 1), ((0, 0, ' '), 1)]:
             before, first, released = play([IDLE]*wait + [(FIRE2, FIRE2, ''), start, IDLE])[-3:]
@@ -80,7 +80,7 @@ def check():
                    (RIGHT, UP, 'D')], initial=held)
     assert frames[0][:2] == (0, 1)
     assert frames[1][:4] == (2, 2, FIRE, 0)
-    assert frames[2][3] > 0 and frames[2][5:] == (0, 1, 0)
+    assert frames[2][3] == 0 and frames[2][5:] == (0, 1, 0)
     assert frames[4][1:3] == (2, LEFT | RIGHT | UP)
     assert frames[5][1:3] == (2, UP | DOWN) and frames[5][4] == 14
 

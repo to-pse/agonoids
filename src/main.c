@@ -295,7 +295,10 @@ static __attribute__((noinline)) unsigned render(void){
  }
  *p++=23;*p++=0;*p++=0xc3;return p-cmd;}
 /* Arcade state machine; input sampled on the same VBLANK tick as gameplay. */
-enum { TITLE, SCORES, PLAY, GAMEOVER, INITIALS };
+enum { TITLE, SCORES, PLAY, GAMEOVER, INITIALS, DEMO };
+/* AGONZONE uses 1200/3600 MOS ticks. Our simulation runs at half that rate. */
+enum { SIM_HZ=60, TITLE_STEPS=10*SIM_HZ, SCORES_STEPS=10*SIM_HZ,
+       DEMO_STEPS=30*SIM_HZ, BLINK_STEPS=SIM_HZ/2, DEMO_SEED=123 };
 static int screen=TITLE, position, save_failed;
 static int highlight_rank=-1;
 static unsigned age, repeat_age, initials_idle;
@@ -322,9 +325,11 @@ static const char initials_charset[]=AV_SCORES_ALPHABET;
 static const unsigned initials_charset_count=sizeof initials_charset-1;
 static unsigned previous, repeat_dir;
 static unsigned active_port=AV_JOY_1, previous_fire;
+static uint8_t held_start;
 /* Keep the three start edges independent, even when another fire is held. */
+enum { START_JOY1=1, START_JOY2=2, START_SPACE=4 };
 static unsigned start_buttons(const av_input_sample *s){
- return ((s->joy1&AV_INPUT_FIRE1)?1:0)|((s->joy2&AV_INPUT_FIRE1)?2:0)|((s->keys&AV_INPUT_FIRE1)?4:0);
+ return ((s->joy1&AV_INPUT_FIRE1)?START_JOY1:0)|((s->joy2&AV_INPUT_FIRE1)?START_JOY2:0)|((s->keys&AV_INPUT_FIRE1)?START_SPACE:0);
 }
 static unsigned game_buttons(const av_input_sample *s){
  /* Up and down are independent actions. Fire 2 has no game binding. */
@@ -332,6 +337,31 @@ static unsigned game_buttons(const av_input_sample *s){
 }
 static void enter(int state){if(screen==SCORES&&state!=SCORES)highlight_rank=-1;if(state!=PLAY){ufo_audio_stop();if(options.sound){sound_thrust_stop(0);sound_pulse_stop();}}if(state==PLAY)diag_reset();if(state==TITLE)title_init();screen=state;age=0;repeat_age=0;repeat_dir=0;}
 static void start_game(bool restore){if(restore)options=startup_config;newgame();save_failed=0;enter(PLAY);}
+/* Borrow the playfield and the active RNG slot, not the player's stream.
+ * The saved RNG may still be (0,0) before the first manual start. */
+static av_rng saved_rng;
+static GameOptions saved_options;
+/* newgame resets live objects, but normally retains inactive slot bytes. */
+static void clear_demo_slots(void){
+ memset(rocks,0,sizeof rocks);
+ memset(shots,0,sizeof shots);
+ memset(parts,0,sizeof parts);
+ ufo_fire=ufo_turn=ufo_sound=0;
+}
+static void start_demo(void){
+ saved_rng=rng;
+ saved_options=options;
+ options=(GameOptions){.damping=true,.ufo=true,.hyperspace=true,.start_wave=1,.lives=3,
+                       .seed_set=true,.seed=DEMO_SEED,.auto_mode=AUTO_FULL,.auto_timing=AUTO_FAST};
+ clear_demo_slots();
+ newgame();
+ enter(DEMO);
+}
+static void leave_demo(void){
+ rng=saved_rng;
+ options=saved_options;
+ clear_demo_slots();
+}
 static void play_tick(unsigned b){
  if(options.auto_mode!=AUTO_OFF){
   auto_used=true;
@@ -340,13 +370,14 @@ static void play_tick(unsigned b){
  }
  update(b);
  if(options.sound){if(over||hyper_ticks)sound_thrust_stop(0);else sound_thrust(0,ships[0].thrust);}
- if(over)enter(GAMEOVER);
+ if(over&&screen!=DEMO)enter(GAMEOVER);
 }
 static void arcade_tick(const volatile uint8_t *map,const uint32_t *poll_time){
  av_input_sample sample;
  av_mos_input_read(&sample,map);
  unsigned fire=start_buttons(&sample),fire_edge=fire&~previous_fire;previous_fire=fire;
- if(screen==TITLE||screen==SCORES){if(fire_edge&3)active_port=(fire_edge&1)?AV_JOY_1:AV_JOY_2;}
+ bool attract=screen==TITLE||screen==SCORES||screen==DEMO;
+ if(attract&&(fire_edge&(START_JOY1|START_JOY2)))active_port=(fire_edge&START_JOY1)?AV_JOY_1:AV_JOY_2;
  unsigned b=game_buttons(&sample),edge=b&~previous;previous=b;age++;
  /* BBC INKEY A = -66: bitmap index 65, byte 8, bit 1. */
  bool a_down=(map[8]&2)!=0;
@@ -358,18 +389,34 @@ static void arcade_tick(const volatile uint8_t *map,const uint32_t *poll_time){
  timing_key_down=t_down;
  /* BBC INKEY D = -51: bitmap index 50, byte 6, bit 2. */
  bool d_down=(map[6]&4)!=0;
- if(d_down&&!diag_key_down){options.diagnostics=!options.diagnostics;diag_reset();}
+ if(d_down&&!diag_key_down&&screen!=DEMO){options.diagnostics=!options.diagnostics;diag_reset();}
  diag_key_down=d_down;
- if(screen==PLAY){play_tick(b);return;}
+ if(screen==PLAY){
+  if(held_start){
+   unsigned sources=START_SPACE|(active_port==AV_JOY_1?START_JOY1:START_JOY2);
+   if(!(av_input_gate(&held_start,fire)&sources))b&=~AV_INPUT_FIRE1;
+  }
+  play_tick(b);
+  return;
+ }
  if(options.sound)sound_tick();
  if(screen==TITLE)for(int i=0;i<TITLE_ROCKS;i++)move(&title_rocks[i]);
- if(screen==TITLE||screen==SCORES){
+ if(attract){
   if(fire_edge){
+   if(screen==DEMO)leave_demo();
+   held_start=fire;
    /* Only the first manual start sees the all-zero gameplay state. */
    if(!options.seed_set&&!rng.x&&!rng.y)
     av_rng_seed(&rng,(uint16_t)*poll_time^(uint16_t)(*poll_time>>16));
    start_game(false);
-  }else if(age>=480)enter(screen==TITLE?SCORES:TITLE);
+  }else if(screen==DEMO){
+   play_tick(0);
+   if(over||age>=DEMO_STEPS){
+    enter(TITLE);
+    leave_demo();
+   }
+  }else if(screen==TITLE&&age>=TITLE_STEPS)enter(SCORES);
+  else if(screen==SCORES&&age>=SCORES_STEPS)start_demo();
   return;
  }
  if(screen==GAMEOVER){if(age>=120){if(startup_config.auto_mode!=AUTO_OFF){start_game(true);return;}if(options.highscore&&!auto_used&&av_scores_rank(&highscores,score)>=0){position=0;memcpy(initials,"AAA",4);initials_idle=0;enter(INITIALS);}else enter(SCORES);}return;}
@@ -384,12 +431,21 @@ static void arcade_tick(const volatile uint8_t *map,const uint32_t *poll_time){
  }
 }
 static uint8_t *center(uint8_t *p,int y,unsigned size,unsigned color,const char *s){return vectorfont_append(p,(640-(int)vectorfont_width(size,s))/2,y,size,color,s);}
+static uint8_t *start_prompt(uint8_t *p){
+ if(screen!=SCORES&&(age/BLINK_STEPS)%2)return p;
+ return center(p,screen==TITLE?285:398,20,2,"FIRE OR SPACE TO START");
+}
 static uint8_t *column(uint8_t *p,int x,int y,unsigned color,const char *s){return vectorfont_append(p,x-(int)vectorfont_width(12,s)/2,y,12,color,s);}
 /* Keep menu layout temporaries out of the inlined Release play loop. */
 static __attribute__((noinline)) unsigned menu_render(void){uint8_t *p=cmd;char line[80];*p++=16;
- if(screen==TITLE){p=colour(p,1);for(int i=0;i<TITLE_ROCKS;i++)p=object(p,BASE+i%9,title_rocks[i].x/Q,title_rocks[i].y/Q);
+ if(screen==DEMO){
+  unsigned n=render();
+  /* Insert the prompt before the single, final three-byte swap. */
+  p=start_prompt(cmd+n-3);
+ }else if(screen==TITLE){p=colour(p,1);for(int i=0;i<TITLE_ROCKS;i++)p=object(p,BASE+i%9,title_rocks[i].x/Q,title_rocks[i].y/Q);
  p=center(p,32,48,3,"AGONOIDS");p=center(p,105,20,1,"AN ARCADE SPACE GAME");p=colour(p,2);p=object(p,SHIP,320,240);
- if((age/30)%2==0)p=center(p,285,20,2,"FIRE OR SPACE TO START");{TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"HIGH SCORE ");text_uint(&tf,highscores.count?highscores.entries[0].score:0,6,'0');}p=center(p,350,20,3,line);p=center(p,428,12,1,"TOBIAS ERICHSEN & LLM - 2026");
+  p=start_prompt(p);
+  {TextFormat tf; text_begin(&tf,line,sizeof line);text_add(&tf,"HIGH SCORE ");text_uint(&tf,highscores.count?highscores.entries[0].score:0,6,'0');}p=center(p,350,20,3,line);p=center(p,428,12,1,"TOBIAS ERICHSEN & LLM - 2026");
  p=vectorfont_append(p,640-12-(int)vectorfont_width(12,AGONOIDS_VERSION),456,12,1,AGONOIDS_VERSION);
  }else if(screen==SCORES){p=center(p,18,32,3,"HIGH SCORES");const int rank_x=layout.rank,name_x=layout.name,score_x=layout.score;
  p=column(p,rank_x,65,1,"RANK");p=column(p,name_x,65,1,"NAME");p=column(p,score_x,65,1,"SCORE");
@@ -404,7 +460,7 @@ static __attribute__((noinline)) unsigned menu_render(void){uint8_t *p=cmd;char 
   else strcpy(line,"------");
   p=column(p,score_x,y,row_color,line);
  }
- p=center(p,398,20,2,"FIRE OR SPACE TO START");if(save_failed)p=center(p,448,12,3,"SD SAVE FAILED - SCORE IN MEMORY ONLY");
+ p=start_prompt(p);if(save_failed)p=center(p,448,12,3,"SD SAVE FAILED - SCORE IN MEMORY ONLY");
  }else if(screen==INITIALS){p=center(p,25,32,3,"NEW HIGH SCORE!");{TextFormat tf; text_begin(&tf,line,sizeof line);text_uint(&tf,(unsigned long)(score),6,'0');text_add(&tf," POINTS");}p=center(p,85,20,2,line);p=center(p,135,20,1,"ENTER YOUR INITIALS");
  for(int i=0;i<3;i++){
   line[0]=initials[i];line[1]=0;
@@ -532,12 +588,14 @@ static void run_interactive(void){
   }
   if(diag_reset_pending){frames=0;report=getsysvar_time();diag_reset_pending=false;}
   unsigned n=(screen==PLAY||screen==GAMEOVER)?render():menu_render();
-  if(!submit(n)){if(transport.status!=AV_VDP_OK)return;continue;}
+  if(!submit(n)){if(transport.status!=AV_VDP_OK)break;continue;}
   if(options.diagnostics&&screen==PLAY){
    frames++;uint32_t now=getsysvar_time();
    if(now-report>=120){fps10=(unsigned)((uint32_t)frames*1200/(now-report));diag_report(fps10);frames=0;report=now;}
   }else if(options.diagnostics){frames=0;report=getsysvar_time();}
  }
+ /* Esc or transport failure: restore sound ownership before shutdown. */
+ if(screen==DEMO)leave_demo();
 }
 
 int main(int argc,char **argv){

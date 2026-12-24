@@ -41,14 +41,14 @@ def session(dev, seed=None, *, start=None, time=0, resume=None, fire=(0, 0, ' ')
 
     @CLOCK
     def clock():
-        # Title time, then start_clock and four polls up to the fire edge.
+        # Title time, then start_clock and five polls up to the fire edge.
         # Diagnostic resets after entering PLAY sample the same tick again.
         if not manual:
             now = 2*len(clocks)
         elif len(clocks) < 2:
-            now = time if not clocks else start-8
+            now = time if not clocks else start-10
         else:
-            now = start + 2*(len(pages)-3)
+            now = start + 2*(len(pages)-4)
         clocks.append(now & 0xffffffff)
         return clocks[-1]
 
@@ -66,16 +66,16 @@ def session(dev, seed=None, *, start=None, time=0, resume=None, fire=(0, 0, ' ')
         pages.append((read(a['screen']), read(game, 4), read(menu, 4)))
         i = len(pages)
         if manual:
-            controls(a['getJoystickButtons'], *(fire if i in (3, 12) else IDLE))
+            controls(a['getJoystickButtons'], *(fire if i in (4, 13) else IDLE))
             if i == 2 and resume is not None:
                 ram[menu:menu+4] = pack('<HH', *resume)
-            if i == 12 and resume_game is not None:
+            if i == 13 and resume_game is not None:
                 ram[game:game+4] = pack('<HH', *resume_game)
-            if i <= 2:
-                ram[a['age']:a['age']+3] = word(479)
-            if 4 <= i <= 11:
-                states.append(state_bytes(a, i-4, 0))
-        if i == (11 if manual else 1):
+            if i <= 3:
+                ram[a['age']:a['age']+3] = word(1799 if i == 3 else 599)
+            if 5 <= i <= 12:
+                states.append(state_bytes(a, i-5, 0))
+        if i == (12 if manual else 1):
             ram[a['screen']:a['screen']+3] = word(3)  # last GAME OVER tick
             ram[a['age']:a['age']+3] = word(119)
 
@@ -91,7 +91,7 @@ def session(dev, seed=None, *, start=None, time=0, resume=None, fire=(0, 0, ' ')
         watch[pc] = 1
     probe_hook.value = ct.cast(probe, ct.c_void_p).value
     try:
-        rc = run_game(a, args, 13 if manual else 2, frame, None, 0xffffff, clock) & 0xffffff
+        rc = run_game(a, args, 14 if manual else 2, frame, None, 0xffffff, clock) & 0xffffff
     finally:
         probe_hook.value = None
         for pc in pcs:
@@ -102,24 +102,26 @@ def session(dev, seed=None, *, start=None, time=0, resume=None, fire=(0, 0, ' ')
     assert rc == 0
     wave = [(game, n) for n in (401, 401, 3)*4]
     if manual:
-        assert [p[0] for p in pages] == [0, 1, 0]+[2]*8+[1, 2]
-        assert len(clocks) == 17 and clocks[5] == start
+        assert [p[0] for p in pages] == [0, 1, 5, 0]+[2]*8+[1, 2]
+        assert len(clocks) == 18 and clocks[6] == start
         folded = (start & 65535) ^ (start >> 16)
-        expected = [(0, 0, menu, (time & 65535) or 12345), (3, 40, game, seed or folded)]
+        expected = [(0, 0, menu, (time & 65535) or 12345), (2, 20, game, 123),
+                    (4, 52, game, seed or folded)]
         if seed is not None:
-            expected.append((12, 52, game, seed))
+            expected.append((13, 64, game, seed))
         assert seeds == expected, seeds
-        assert [(p, n) for p, n, _ in draws] == [(menu, n) for n in (64, 81, 640, 480)*10]+wave*2
-        assert pages[0][1] == pages[1][1] == pages[2][1] == 0
+        title = [(menu, n) for n in (64, 81, 640, 480)*5]
+        assert [(p, n) for p, n, _ in draws] == title+wave+title+wave*2
+        assert pages[0][1] == pages[1][1] == pages[3][1] == 0
         expected = pages[0][2] if resume is None else resume[0] + (resume[1] << 16)
-        assert draws[20][2] == expected
-        assert all(p[2] == pages[2][2] for p in pages[3:])
+        assert draws[32][2] == expected
+        assert all(p[2] == pages[3][2] for p in pages[4:])
         if resume_game is not None:
-            assert draws[52][2] == resume_game[0] + (resume_game[1] << 16)
+            assert draws[64][2] == resume_game[0] + (resume_game[1] << 16)
         elif seed is None:
-            assert draws[52][2] == pages[11][1] == pages[10][1] != draws[40][2]
+            assert draws[64][2] == pages[12][1] == pages[11][1] != draws[52][2]
         else:
-            assert draws[40:52] == draws[52:]
+            assert draws[52:64] == draws[64:]
         return draws[:20], states
     assert [p[0] for p in pages] == [2, 2]
     assert seeds == ([(0, 0, game, 12345)] if seed is None else [(0, 0, game, seed), (1, 12, game, seed)])

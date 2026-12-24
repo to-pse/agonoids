@@ -1,8 +1,8 @@
-# AGONOIDS 0.2.1 – engineering handover
+# AGONOIDS 0.2.2 – engineering handover
 
 ## Resume here
 
-Both profiles include Stages 1–3 and the vector-font corrections. They show **0.2.1** on the title screen, `--help` and `--version`. Only Development includes the benchmark. The Console8 measurements below use the archived development builds labeled **0.2.0**, before the punctuation and version changes. Read the [results](optimization/STATUS.md) and [follow-up](optimization/NEXT.md) before changing the baseline.
+Both profiles include Stages 1–3 and the vector-font corrections. They show **0.2.2** on the title screen, `--help` and `--version`. Only Development includes the benchmark. The Console8 measurements below use the archived development builds labeled **0.2.0**, before the punctuation and version changes. Read the [results](optimization/STATUS.md) and [follow-up](optimization/NEXT.md) before changing the baseline.
 
 | Source snapshot | Commit | Console8 AVG display W1 / W10 |
 |---|---|---|
@@ -28,16 +28,16 @@ Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0
 - Reference emulator: Fab Agon Emulator 1.3.0-beta1 on Windows, VDP 2.16.0, MOS 3.2.0 beta1. Copy the binary to its SD-card directory. Timing differs from hardware.
 
 ## Architecture
-- `src/main.c`: TITLE/SCORES/PLAY/GAMEOVER/INITIALS state machine; Q8 fixed-point positions, toroidal wrap and collision, 64 precomputed directions, capped catch-up (8 ticks). Physics uses MOS time / 2, nominally 60 updates/s on calibrated hardware. Extreme stalls can slow simulation through discarded ticks. Two ship slots are allocated; only the first is simulated and rendered.
+- `src/main.c`: TITLE/SCORES/DEMO/PLAY/GAMEOVER/INITIALS state machine; Q8 fixed-point positions, toroidal wrap and collision, 64 precomputed directions, capped catch-up (8 ticks). Physics uses MOS time / 2, nominally 60 updates/s on calibrated hardware. Extreme stalls can slow simulation through discarded ticks. Two ship slots are allocated; only the first is simulated and rendered.
 - `src/hit_adl.asm` is the default collision kernel. `include/hit.h` checks the ADL layout and bounds and provides the combined C fallback. Truncate the signed Q8 **difference** toward zero before toroidal folding; the autopilot uses a different order. `make HIT=ref` selects the original C function, `make HIT=combo` the portable alternative. Both use the current physics and renderer. `make comparison` prepares REF/ADL in `optimization/build/game/` with runtime checks.
 - [Stage 2](optimization/NATIVE24.md): bounded signed 24-bit intermediates, unchanged 15-byte `Body` (32-bit Q8 positions at offsets 0/4, 16-bit velocities), 19-byte `Ship`. See [range proofs](optimization/RANGES.md) before changing any limits. Benchmark hashing serializes the original 913-byte little-endian state explicitly after timing.
 - [Stage 3](optimization/RENDERER.md): Q8 conversion copies the upper three bytes on little-endian ADL and corrects negative fractions toward zero. It relies on the current four-byte fields. Ship and flame share an origin, reserve icons advance incrementally and size-12 glyph advance is constant. Geometry, packet order, clipping, simulation and buffering are preserved.
-- [Fixed-tick benchmark](optimization/BENCHMARK.md): normal play step and renderer, restart before the next simulation tick after game over, no highscore access. The hash excludes frame counts and rendering. For equality compare both state and command bytes at matching ticks.
+- [Fixed-tick benchmark](optimization/BENCHMARK.md): Development adds AGONVEC `benchmark` (including `benchmark_run.h`). `--benchmark` selects `w1`; `--benchmark=w10` selects wave 10. AGONVEC resolves profiles and counts completed updates; AGONOIDS owns the MOS scheduler, submission statistics and hash. Restart before the next simulation tick after game over, no highscore access. Compare both state and command bytes at matching ticks.
 - Gameplay object limits: 28 rocks, 4 player shots, 16 particles, 6 enemy shots. Waves, UFOs, hyperspace, optional damping and extra lives every 10000 points.
 - `src/options.c`: help/version, diagnostics, damping, sound, UFO, hyperspace and highscore toggles. Seed/start-wave/lives overrides disable highscore saving.
 
 ## Input
-Left/right rotate, up thrust, fire or space shoots, down activates hyperspace. MOS keyboard bitmap (`vdp_getKeyMap`) is sampled on the simulation tick. Keyboard and selected joystick share a five-bit action mask. Space has a separate start edge; either joystick can select its port by firing at the title screen.
+Left/right rotate, up thrust, fire or space shoots, down activates hyperspace. `av_mos_input_read` samples the keyboard bitmap and both ports on the simulation tick. Space and both Fire 1 buttons have independent start edges in TITLE, SCORES and DEMO. Fire selects the port (port 1 wins ties); Space keeps the selection. `av_input_gate` blocks held start sources until each is released.
 
 ## Rendering and vector font
 Mode 129: 640x480, four colours, double buffered. Palette black/grey/white/red. Commands accumulate in a 4096-byte buffer; clear, draw, then VDU 23,0,C3 swap. Reusable VDP buffers: rocks 5000–5008; ships/flames 5010–5137; UFO 5140–5141; HUD ship 5142; glyphs from 5200. Precomputed rock, ship and flame geometry is uploaded at startup.
@@ -49,7 +49,13 @@ The old dot ran from grid column 1 to 2, so at size 48 it spanned x=8…16 inste
 ## User interface
 Red (logical colour 3): title, title highscore, HIGH SCORES, NEW HIGH SCORE!, GAME OVER, selected initial and marker. White (2): highscore rows, primary prompts and HUD. Grey (1): table headings and secondary labels. HUD reserve count equals lives minus active ship. The title footer displays credits in grey size 12; the shared `AGONOIDS_VERSION` string appears right-aligned with a 12 px margin at y=456. `--help` and `--version` use the same definition in `include/version.h`.
 
-The attract mode uses five independent `Body` instances with random positions, 64 possible headings and speeds of 40–120 Q8 units per tick (~9–28 pixels/s at 60 ticks/s). Motion uses fixed-step ticks and toroidal center-coordinate wrapping; contours can clip at screen edges. A separate PRNG seeded from MOS time (nonzero fallback) isolates title animation from gameplay RNG and `--seed`.
+The title animation uses five independent `Body` instances with random positions, 64 possible headings and speeds of 40–120 Q8 units per tick (~9–28 pixels/s at 60 ticks/s). Motion uses fixed-step ticks and toroidal center-coordinate wrapping; contours can clip at screen edges. A separate PRNG seeded from MOS time (nonzero fallback) isolates title animation from gameplay RNG and `--seed`.
+
+### Attract cycle
+
+TITLE (600 steps) → SCORES (600) → DEMO (up to 1,800) → TITLE. These are simulation steps, not rendered frames. `start_demo` saves both gameplay RNG words and the live options. It reuses `newgame`, `play_tick(0)` and `render` with wave 1, three lives, FULL/FAST, seed 123, sound and diagnostics off. `start_prompt` centers the white size-20 FIRE OR SPACE TO START text at y=285 on TITLE and y=398 on SCORES and DEMO. It blinks every 30 steps on TITLE and DEMO and stays visible on SCORES. Demo deaths on the last life bypass GAMEOVER and initials.
+
+`leave_demo` restores the stream and options before manual seeding, and also on timeout, game over and exit. On Esc this restores the audio ownership flag before shutdown. The first manual start folds the MOS poll time only if both restored words are zero and no seed was specified. Direct auto modes and benchmarks bypass the cycle. Test with `make -C optimization attract-test CEMU="$CEMU"`.
 
 ## Highscores
 `src/highscore.c` maintains ten descending scores with three-character initials. Files: `/agonoids.his`, `/agonoids.tmp`, `/agonoids.bak`; format header `AGONOIDS-HIGHSCORES-1`. Recovery order: main, backup, temp. The initials alphabet contains 43 characters: uppercase letters, digits, space and `.-!?*&`. Selection wraps in both directions. Table fields are independently centered at x=198, 312, 426 using `vectorfont_width(12, ...)`; headings, occupied rows and empty placeholders share centers. The inserted rank is captured before hs_insert, highlighted red during the first SCORES visit (including RAM-only saves), and cleared on leaving SCORES. Both explicit confirmation and initials timeout use this behavior; persistence format is unchanged.
@@ -107,7 +113,7 @@ cmp bin/agonoids.bin optimization/build/render.bin
 
 Stage 3 passed these checks, including 7,200 byte-exact state and VDP packet comparisons against Stage 2, negative Q8/edge and HUD tests, and unchanged 106 runtime members. Standard file: 43,484 bytes, 6,036 mutable static bytes, 194 bytes observed below `render` entry (not a system-wide stack bound). Run the [setflag binary](tests/setflag/README.md) for the 499 target cases; revision 003 passed again in Fab CLI. These tests complement the [manual checklist](tests/README.md); the fixed-tick photos do not verify sound, input or persistence. Earlier Console8 gameplay smoke tests covered keyboard input and UFO collisions.
 
-**Reproduction:** `physics` rebuilds Stage 1 BASE and Stage 2; `renderer` rebuilds Stage 2 BASE and Stage 3 (`6b7fb32`) and compares both with the archived images. It then rebuilds Stage 3 with the current `src/vectorfont.c` and applies the explicit 0.2.1 labels. The current ADL binary must match that `optimization/build/render.bin` byte for byte (43,973 bytes with the punctuation fix). Keep experimental files under ignored `optimization/build/`. Do not replace versioned measurements or expected hashes to make a candidate pass.
+**Historical reproduction (0.2.1 checkout):** `physics` rebuilds Stage 1 BASE and Stage 2; `renderer` rebuilds Stage 2 BASE and Stage 3 (`6b7fb32`) and compares both with the archived images. It then rebuilds Stage 3 with that checkout's `src/vectorfont.c` and applies the explicit 0.2.1 labels. The 0.2.1 ADL binary must match that `optimization/build/render.bin` byte for byte (43,973 bytes with the punctuation fix). Keep experimental files under ignored `optimization/build/`. Do not replace versioned measurements or expected hashes to make a candidate pass.
 
 | MOS `EXEC /…` scripts (BASE → candidate) | W1, seed 123 | W10, seed 4242 |
 |---|---|---|
