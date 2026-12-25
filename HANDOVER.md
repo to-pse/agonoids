@@ -37,7 +37,7 @@ Asteroids-inspired vector arcade game for the Heber Agon Console8. Version 0.1.0
 - `src/options.c`: help/version, diagnostics, damping, sound, UFO, hyperspace and highscore toggles. Seed/start-wave/lives overrides disable highscore saving.
 
 ## Input
-Left/right rotate, up thrust, fire or space shoots, down activates hyperspace. `av_mos_input_read` samples the keyboard bitmap and both ports on the simulation tick. Space and both Fire 1 buttons have independent start edges in TITLE, SCORES and DEMO. Fire selects the port (port 1 wins ties); Space keeps the selection. `av_input_gate` blocks held start sources until each is released.
+Left/right rotate, up thrusts, Fire 1 or Space shoots. In PLAY, Down and the selected joystick's Fire 2 share the same hyperspace edge and cooldown. `av_mos_input_read` samples the keyboard bitmap and both ports on the simulation tick. Space and both Fire 1 buttons have independent start edges in TITLE, SCORES and DEMO. Fire 1 selects the port (port 1 wins ties); Space keeps the selection. `av_input_gate` blocks held start sources until each is released.
 
 ## Rendering and vector font
 Mode 129: 640x480, four colours, double buffered. Palette black/grey/white/red. Commands accumulate in a 4096-byte buffer; clear, draw, then VDU 23,0,C3 swap. Reusable VDP buffers: rocks 5000–5008; ships/flames 5010–5137; UFO 5140–5141; HUD ship 5142; glyphs from 5200. Precomputed rock, ship and flame geometry is uploaded at startup.

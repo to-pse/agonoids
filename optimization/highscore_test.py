@@ -7,7 +7,7 @@ from benchmark_csv_test import PROBE, probe_hook, watch
 from benchmark_test import called
 from cpu import ram, read, word
 from game_trace import HOOK, load_game, run_game
-from input_test import controls, IDLE, FIRE, UP, RIGHT, DOWN
+from input_test import controls, IDLE, FIRE, FIRE2, UP, RIGHT, DOWN
 
 HIS, BAK, TMP = (b'/agonoids.' + ext for ext in (b'his', b'bak', b'tmp'))
 LEGACY = b'AGONOIDS-HIGHSCORES-1\r\nAAA,900\r\nBBB,800\nCCC,700\r\n'
@@ -89,7 +89,8 @@ def play(card, port, timeout=False, score=800):
     fire = press(FIRE, ' ')
     sequence = [fire, IDLE] + [IDLE]*120
     if timeout:
-        sequence += [IDLE]*900
+        # Fire 2 must neither edit initials nor postpone the idle timeout.
+        sequence += [(FIRE2, FIRE2, '')]*900
     else:
         sequence += [press(UP, 'U')]*24 + [IDLE, press(RIGHT, 'R'), IDLE, press(DOWN, 'D'),
                                          IDLE, fire, IDLE, fire]

@@ -19,6 +19,7 @@ Renderer: run `make -C optimization renderer-test CEMU=/path/to/CEmu/core` in th
 - Build `make`, `make BUILD=development`, then `make BUILD=release` without cleaning. Check `--version` and `--help` separately. Only Development accepts `--benchmark`, `--benchmark=w10`, `--benchmark=3600` or `--benchmark --benchmark-steps=9`. Both builds reject `--benchmark-steps=9` alone and `--benchmark=9 --benchmark=w1`.
 - Build and launch; verify title version, both joystick ports and highscore screen.
 - Check rotation, thrust, fire, hyperspace, death and game over. Verify title credits, vector text alignment and reserve-life icons.
+- On each joystick port, start with Fire 1. Compare pulling back with Fire 2 for hyperspace. Hold either through cooldown and switch without releasing both: no second jump. Release both, then press again. Fire 2 on the other port, in attract mode or in the initials editor must do nothing.
 - Check UFO aim spread, asteroid fragmentation by UFO collisions and enemy shots, and no score award for enemy-caused destruction.
 - Check background pulse, thrust and other effects, including sound disabled and exit.
 - Check highscore persistence, backup recovery, initials selection and diagnostics on/off. Verify gameplay overrides do not save highscores.
