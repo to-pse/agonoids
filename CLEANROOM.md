@@ -1,6 +1,12 @@
 # Independent development of __setflag
 
-The helper in `src/setflag.asm` is offered under MIT, as are the project-owned regression test sources and build files in `tests/setflag/`. The game remains GPL-3.0-or-later.
+This is the development history of the MIT helper formerly in AGONOIDS
+[`src/setflag.asm` at 0.2.1](https://github.com/to-pse/agonoids/blob/f522c6742967d1fc2c72f6b68aa1135d8471c6b7/src/setflag.asm).
+Current builds link `agonruntime-addon/src/setflag.asm` directly through
+the Addon's `runtime.mk`. The standalone test copies it into
+`tests/setflag/src/` at build time. That copy is not a game source.
+The project-owned regression test sources and build files in
+`tests/setflag/` are also MIT. The game remains GPL-3.0-or-later.
 
 ## Process
 

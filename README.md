@@ -14,11 +14,18 @@ The title preview renders the 0.2.1 game's VDP commands in software. The gamepla
 
 ## Download and play
 
-Find published builds on [GitHub Releases](https://github.com/to-pse/agonoids/releases). For 0.2.2, download `agonoids-0.2.2.zip` and its `.sha256` file. Run `sha256sum -c agonoids-0.2.2.zip.sha256` in the download directory to verify it. Extract `agonoids.bin` to the root of the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts. See [High scores](#high-scores-in-this-source-build) before switching between versions.
+Find published builds on [GitHub Releases](https://github.com/to-pse/agonoids/releases). Download the binary ZIP and its `.sha256` file. Verify with `sha256sum -c agonoids-0.2.2.zip.sha256` (substitute the downloaded version). Extract `agonoids.bin` to the root of the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts. See [High scores](#high-scores-in-this-source-build) before switching between versions.
 
 ## Build and play
 
-Use AgonDev 0.23 with sibling checkouts `../agonvec` (0.1.4, `7d82858`) and `../agonruntime-addon` (0.1.5, `117fcf9`). Override the paths with `AGONVEC_DIR` and `AGONRUNTIME_ADDON_DIR`. Development also requires Python 3 for the build manifest.
+Use [AgonDev 0.23](https://github.com/AgonPlatform/agondev/releases/tag/v0.23) with its `bin/` first on `PATH`, GNU Make and these sibling source trees:
+
+| Directory (override) | Version | Git commit |
+|---|---|---|
+| `../agonvec` (`AGONVEC_DIR`) | 0.1.11 | `ab162d8daf3f5a352b2d13fb5aa0f38930044632` |
+| `../agonruntime-addon` (`AGONRUNTIME_ADDON_DIR`) | 0.1.5 | `71159035580185212f9bd44f477ffda9bfe3a6d6` |
+
+Make checks versions. For exact revisions, check `git rev-parse HEAD` and `git status --short` in each library or unpack the [matching source downloads](RELINK.md). Development also requires Python 3 for the build manifest.
 
 | Build | Binary | Objects | Benchmark |
 |---|---|---|---|
@@ -132,16 +139,14 @@ AGONOIDS is an independent open-source project and is not affiliated with or end
 
 Copyright (C) 2026 Tobias Erichsen.
 
-Except for the MIT-licensed helper `src/setflag.asm` and the project-owned regression test files in `tests/setflag/`, AGONOIDS project-authored source code, build files, benchmarks, tests and documentation are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). This program is distributed without any warranty, to the extent permitted by applicable law.
+Except for the MIT-licensed project-owned regression test files in `tests/setflag/`, AGONOIDS project-authored source code, build files, benchmarks, tests and documentation are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). This program is distributed without any warranty, to the extent permitted by applicable law.
 
 The MIT license is in [LICENSES/MIT.txt](LICENSES/MIT.txt); see [CLEANROOM.md](CLEANROOM.md) for the independent development process.
 
-Third-party components retain their own licenses. The AgonDev maintainer has confirmed LGPL-3.0 licensing for the runtime, with the provenance qualifications documented in the notices. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [LICENSES](LICENSES/) for details.
+**AGONOIDS includes AGONVEC and statically links the modified LGPL v3 AgonDev runtime supplied by AGONRUNTIME-ADDON.** See [third-party notices](THIRD-PARTY-NOTICES.md) and [license texts](LICENSES/) for component terms and attribution.
 
 ### Binary distribution
 
-Binary releases include license texts and notices. Corresponding application source and build files are available at the matching release tag; the unmodified runtime source and build files are available at [AgonDev v0.23](https://github.com/AgonPlatform/agondev/tree/v0.23). See the third-party notices for the pinned revision and provenance limitations. Recipients may rebuild the runtime and relink the game against it.
+Distribute the three matching source archives alongside the binary ZIP at no additional charge. The ZIP lists their exact names and checksums. You may modify the runtime, relink the game and reverse engineer it to debug those modifications. See [Rebuilding and relinking](RELINK.md).
 
-The game uses precomputed integer geometry and direction tables. Python 3 is only needed to regenerate them (`python3 scripts/generate_geometry.py`); the normal build uses the checked-in header.
-
-Users can build AGONOIDS themselves using agondev v0.23 and the build instructions provided above.
+The game uses checked-in integer geometry and direction tables. Regenerate them with `python3 scripts/generate_geometry.py`.

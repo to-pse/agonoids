@@ -1,0 +1,5 @@
+# Historical SDK-linked comparison images are not current game sources.
+/optimization/bin/*.bin export-ignore
+/optimization/game/*.bin export-ignore
+/optimization/physics/*.bin export-ignore
+/optimization/renderer/*.bin export-ignore

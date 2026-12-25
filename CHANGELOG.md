@@ -2,7 +2,7 @@
 
 ## 0.2.2
 
-- Integrate AGONVEC 0.1.4 and AGONRUNTIME-ADDON 0.1.5 with separate Release and Development builds.
+- Integrate AGONVEC 0.1.11 and AGONRUNTIME-ADDON 0.1.5 with separate Release and Development builds.
 - Support 4:3 and 16:9 displays and read legacy high scores before saving in the shared AGONVEC format.
 - Seed manual games on the first start input. Explicit seeds and benchmark profiles remain reproducible with the new two-word generator.
 - Cycle through the title, high scores and a silent autopilot demo. Press Fire 1 or Space in any phase to start a fresh game.

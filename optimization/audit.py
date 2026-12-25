@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Repeat the release runtime checks without running the release packager."""
+"""Historical SDK name filter and A/B member comparison, not a Release audit."""
 import os
 from pathlib import Path
 import re

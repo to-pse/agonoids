@@ -1,81 +1,62 @@
-# Third-party notices
+# Third-party notices — AGONOIDS 0.2.2
 
-AGONOIDS is built with agondev v0.23 and statically linked
-against its runtime library, libagon.a.
+**AGONOIDS statically links a modified LGPL v3 AgonDev runtime supplied
+by AGONRUNTIME-ADDON.** It also includes selected AGONVEC modules.
+Copyright (C) 2026 Tobias Erichsen (game). Provided without warranty.
+Retain the individual copyright, modification and license notices.
 
-Third-party components retain their respective licenses
-and copyright notices.
+## AGONVEC 0.1.11
 
-## AgonDev runtime
+Source: `agonvec`, commit `ab162d8daf3f5a352b2d13fb5aa0f38930044632`.
+Copyright (C) 2026 agonvec contributors. GNU GPL version 3 or later.
+Includes work from AGONOIDS and AGONZONE, Copyright (C) 2026 Tobias
+Erichsen. See the library's README, source notices and `mk/agonvec.mk`.
 
-- Project: https://github.com/AgonPlatform/agondev
-- Version: v0.23
-- Annotated tag object: `6d22823679b8d0efadc62e47b75fa669fd8ace0b`
-- Source commit: `43b66c104c5b99a3048a4905f6dd8c8e1f8d2af3`
-- License: LGPL-3.0, as confirmed by the AgonDev maintainer,
-  with the provenance qualifications below.
+## AGONRUNTIME-ADDON 0.1.5
 
-The runtime is derived from AgDev and CEDev, with additional
-AgonDev-specific implementations and modifications.
+Source: `agonruntime-addon`, commit `71159035580185212f9bd44f477ffda9bfe3a6d6`.
+The Addon's README maps files to their origins, terms and changes.
+`runtime.mk` and `sources.mk` build the selected runtime from source.
+The installed SDK supplies tools, not the linked archive.
 
-Upstream projects:
+The LGPL v3 subset is based on AgonDev v0.23, derived from AgDev and
+CEdev. The Addon retains the SDK's individual source notices.
 
+- https://github.com/AgonPlatform/agondev/tree/43b66c104c5b99a3048a4905f6dd8c8e1f8d2af3
+- https://github.com/AgonPlatform/agondev/issues/59#issuecomment-7671949799
 - https://github.com/pcawte/AgDev
 - https://github.com/CE-Programming/toolchain
 
-The LGPL-3.0 license text is provided in
-LICENSES/LGPL-3.0.txt.
+Changes by Tobias Erichsen, 2026-12-21: heap-free startup, bounded exit
+handling and redirection cleanup, GPIO include changes and reduced
+`errno.h`. Additional FatFS, keyboard and division bridges selected
+2026-12-22 are from the same SDK revision.
 
-## Startup code
-
-`crt0.src` by Paul Cawte adapts CE Toolchain startup code and
-parts of Dean Belfield's `init.asm` (2023). The latter is
-released under zlib terms, as stated in the upstream README.
-The original notice (Copyright (c) 1984-2000 R.T. Russell)
-is preserved in LICENSES/Zlib-agon-bbc-basic-adl.txt.
-
+Paul Cawte's `crt0.src` adapts CE startup and Dean Belfield's `init.asm`
+(2023) from the Agon BBC BASIC ADL port. The startup is modified as
+described above. Preserve the zlib notice, Copyright (c) 1984–2000
+R.T. Russell, in `LICENSES/Zlib-agon-bbc-basic-adl.txt`.
 https://github.com/breakintoprogram/agon-bbc-basic-adl
 
-## Excluded runtime components
+Independent Addon contributions, Copyright (c) 2026 Tobias Erichsen,
+MIT: static exit handling, `close_redirect` (only that helper in
+`arg_processing.c`), joystick port constants, `__setflag`, IY indirect
+calls, integer formatting, local rules and the `rt_ffs_write` wrapper
+and header. The latter wrapper is linked only in Development for CSV.
+Score storage uses the SDK-derived FatFS bridges in both profiles.
+The game's standalone `tests/setflag/` regression sources and build
+files are also MIT, Copyright (c) 2026 Tobias Erichsen.
 
-Several AgonDev runtime source files retain original copyright
-notices from Zilog, Inc., dating from 1987 to 2008.
+## Sources, terms and relinking
 
-Their licensing provenance and redistribution permissions
-have not been conclusively established.
+Supply matching game, AGONVEC and Addon source archives, including all
+changes and build and installation materials, alongside the binary ZIP
+with equivalent access at no additional charge. See its `README.txt`
+and `SOURCES.sha256` for exact revisions and checksums. `RELINK.md`
+explains how to rebuild, replace the runtime and install the result.
+Modification and reverse engineering for debugging such changes are
+permitted. The external development tools are not distributed here.
 
-The AGONOIDS 0.2.0 linker-map review found no known Zilog
-copyright-marked objects or nanoprintf among 106 runtime archive members.
-The sole added member compared with 0.1.1, bshru.o, was reviewed
-against CEDev source and history.
-The 0.2.1 release map contains exactly the same 106 members as 0.2.0.
-The local 12-byte `__setflag` replaces the runtime helper in both versions.
-This is not a comprehensive provenance audit.
-
-## MIT-licensed project component
-
-The independently developed `src/setflag.asm` and project-owned
-regression test files in `tests/setflag/` are licensed under MIT.
-Copyright (c) 2026 Tobias Erichsen. See LICENSES/MIT.txt and CLEANROOM.md.
-
-## Binary distribution
-
-Binary distributions include applicable license texts and notices.
-Corresponding application source and build files for the 0.2.2 release:
-https://github.com/to-pse/agonoids/tree/v0.2.2
-
-Unmodified runtime source and build files are available at
-https://github.com/AgonPlatform/agondev/tree/43b66c104c5b99a3048a4905f6dd8c8e1f8d2af3
-
-Recipients may rebuild the runtime and relink the application.
-Verify continued availability and completeness of these sources
-before publication.
-
-## Development tools
-
-The compiler, assembler, linker and other development
-tools bundled with AgonDev are subject to their own
-respective licenses.
-
-These development tools are not distributed as part of
-AGONOIDS.
+Full texts: `LICENSE` (GPL v3; `LICENSES/GPL-3.0.txt` in the ZIP),
+`LICENSES/LGPL-3.0.txt`, `LICENSES/MIT.txt` and
+`LICENSES/Zlib-agon-bbc-basic-adl.txt`.
