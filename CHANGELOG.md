@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Press Fire 2 on the active joystick to jump to hyperspace. Fire 2, joystick Down and cursor Down share one trigger and cooldown.
+- Use `--no-hyperspace-down` or `SET AgonVec$HyperspaceDown off` to turn without jumping when pulling back diagonally. `--hyperspace-down` restores the default for one run. Fire 2 and cursor Down still work unless hyperspace is disabled entirely.
+- Build the Release ZIP from the game and pinned library source archives. Include source checksums, the linked runtime member list and [relinking instructions](RELINK.md).
+
+Upgrading from 0.2.1? The [0.2.2 changes](#022) below also apply, including widescreen support, attract mode and high-score migration. Back up your scores before switching versions: 0.2.1 cannot read the new format.
+
 ## 0.2.2
 
 - Integrate AGONVEC 0.1.11 and AGONRUNTIME-ADDON 0.1.5 with separate Release and Development builds.

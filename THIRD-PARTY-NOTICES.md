@@ -1,4 +1,4 @@
-# Third-party notices — AGONOIDS 0.2.2
+# Third-party notices — AGONOIDS 0.3.0
 
 **AGONOIDS statically links a modified LGPL v3 AgonDev runtime supplied
 by AGONRUNTIME-ADDON.** It also includes selected AGONVEC modules.

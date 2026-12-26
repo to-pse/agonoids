@@ -1,4 +1,4 @@
-# AGONOIDS 0.2.2
+# AGONOIDS 0.3.0
 
 Original vector arcade space game for Agon Console8. Native eZ80 C, existing VDP firmware, Atari joystick and keyboard controls.
 
@@ -14,7 +14,7 @@ The title preview renders the 0.2.1 game's VDP commands in software. The gamepla
 
 ## Download and play
 
-Find published builds on [GitHub Releases](https://github.com/to-pse/agonoids/releases). Download the binary ZIP and its `.sha256` file. Verify with `sha256sum -c agonoids-0.2.2.zip.sha256` (substitute the downloaded version). Extract `agonoids.bin` to the root of the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts. See [High scores](#high-scores-in-this-source-build) before switching between versions.
+Find published builds on [GitHub Releases](https://github.com/to-pse/agonoids/releases). Download the binary ZIP and its `.sha256` file. Verify with `sha256sum -c agonoids-0.3.0.zip.sha256` (substitute the downloaded version). Extract `agonoids.bin` to the root of the SD card and run `LOAD /agonoids.bin` followed by `RUN` in MOS. Keep the accompanying documentation and license texts. See [High scores](#high-scores-in-this-source-build) before switching between versions.
 
 ## Build and play
 
@@ -135,7 +135,7 @@ See the [performance summary](optimization/STATUS.md) for all three stages and t
 
 ## Release and development
 
-Version 0.2.2 integrates AGONVEC and AGONRUNTIME-ADDON, adds widescreen support and seeds manual games from the start input. See the [changelog](CHANGELOG.md) for changes since 0.2.1.
+Version 0.3.0 adds Fire 2 for hyperspace and lets you disable the joystick Down shortcut. See the [changelog](CHANGELOG.md) for all changes since 0.2.1, including widescreen support, attract mode and the AGONVEC integration.
 
 The historical wave-10 Console8 runs measured the optimizations introduced in 0.2.1. The original C reference with the benchmark submitted 32.48 frames/s; the final optimization stage submitted 37.25. Intervals of at least eight MOS ticks fell from 87 to 29. These are individual runs, not measurements of 0.2.2 or monitor refresh.
 

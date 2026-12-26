@@ -1,4 +1,4 @@
-# Rebuilding and relinking AGONOIDS 0.2.2
+# Rebuilding and relinking AGONOIDS 0.3.0
 
 The game statically links the modified LGPL v3 AgonDev runtime in
 AGONRUNTIME-ADDON. You may replace or modify the runtime, relink the

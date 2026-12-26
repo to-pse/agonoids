@@ -1,8 +1,8 @@
-# AGONOIDS 0.2.2 – engineering handover
+# AGONOIDS 0.3.0 – engineering handover
 
 ## Resume here
 
-Both profiles include Stages 1–3 and the vector-font corrections. They show **0.2.2** on the title screen, `--help` and `--version`. Only Development includes the benchmark. The Console8 measurements below use the archived development builds labeled **0.2.0**, before the punctuation and version changes. Read the [results](optimization/STATUS.md) and [follow-up](optimization/NEXT.md) before changing the baseline.
+Both profiles include Stages 1–3 and the vector-font corrections. They show **0.3.0** on the title screen, `--help` and `--version`. Only Development includes the benchmark. The Console8 measurements below use the archived development builds labeled **0.2.0**, before the punctuation and version changes. Read the [results](optimization/STATUS.md) and [follow-up](optimization/NEXT.md) before changing the baseline.
 
 | Source snapshot | Commit | Console8 AVG display W1 / W10 |
 |---|---|---|
