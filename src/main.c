@@ -332,10 +332,12 @@ static unsigned start_buttons(const av_input_sample *s){
  return ((s->joy1&AV_INPUT_FIRE1)?START_JOY1:0)|((s->joy2&AV_INPUT_FIRE1)?START_JOY2:0)|((s->keys&AV_INPUT_FIRE1)?START_SPACE:0);
 }
 static unsigned game_buttons(const av_input_sample *s){
- uint8_t b=av_input_union(s,active_port);
- /* Share the Down edge in PLAY only; keep Fire 2 out of the initials editor. */
- if(screen==PLAY&&(b&AV_INPUT_FIRE2))b|=AV_INPUT_DOWN;
- return b&(AV_INPUT_DIRECTIONS|AV_INPUT_FIRE1);
+ uint8_t joy=active_port==AV_JOY_1?s->joy1:s->joy2;
+ if(screen==PLAY){
+  if(!options.hyperspace_down)joy&=~AV_INPUT_DOWN;
+  if(joy&AV_INPUT_FIRE2)joy|=AV_INPUT_DOWN;
+ }
+ return (joy|s->keys)&(AV_INPUT_DIRECTIONS|AV_INPUT_FIRE1);
 }
 static void enter(int state){if(screen==SCORES&&state!=SCORES)highlight_rank=-1;if(state!=PLAY){ufo_audio_stop();if(options.sound){sound_thrust_stop(0);sound_pulse_stop();}}if(state==PLAY)diag_reset();if(state==TITLE)title_init();screen=state;age=0;repeat_age=0;repeat_dir=0;}
 static void start_game(bool restore){if(restore)options=startup_config;newgame();save_failed=0;enter(PLAY);}

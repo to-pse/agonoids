@@ -20,6 +20,7 @@ Renderer: run `make -C optimization renderer-test CEMU=/path/to/CEmu/core` in th
 - Build and launch; verify title version, both joystick ports and highscore screen.
 - Check rotation, thrust, fire, hyperspace, death and game over. Verify title credits, vector text alignment and reserve-life icons.
 - On each joystick port, start with Fire 1. Compare pulling back with Fire 2 for hyperspace. Hold either through cooldown and switch without releasing both: no second jump. Release both, then press again. Fire 2 on the other port, in attract mode or in the initials editor must do nothing.
+- Repeat with `--no-hyperspace-down`: down-left and down-right must only rotate. Hold Down and jump with Fire 2 or cursor Down. Down must still edit initials. On MOS 3+, check `SET AgonVec$HyperspaceDown off` and override with `--hyperspace-down`; restore with `UNSET AgonVec$HyperspaceDown`.
 - Check UFO aim spread, asteroid fragmentation by UFO collisions and enemy shots, and no score award for enemy-caused destruction.
 - Check background pulse, thrust and other effects, including sound disabled and exit.
 - Check highscore persistence, backup recovery, initials selection and diagnostics on/off. Verify gameplay overrides do not save highscores.

@@ -78,7 +78,7 @@ def table(addr):
     return [(bytes(ram[i+4:i+7]), read(i, 4)) for i in range(p, p+7*ram[t+4], 7)]
 
 
-def play(card, port, timeout=False, score=800):
+def play(card, port, timeout=False, score=800, *, args=()):
     addr, _, _ = load_game('adl')
     names = {addr[k]: k for k in (*card.functions, 'getJoystickButtons')}
     frames, errors = [], []
@@ -122,7 +122,7 @@ def play(card, port, timeout=False, score=800):
         watch[pc] = 1
     probe_hook.value = ct.cast(probe, ct.c_void_p).value
     try:
-        rc = run_game(addr, ['agonoids', '--no-sound'], len(sequence)+2, frame, None, 0xffffff)
+        rc = run_game(addr, ['agonoids', '--no-sound', *args], len(sequence)+2, frame, None, 0xffffff)
     finally:
         probe_hook.value = None
         for pc in names:
@@ -143,6 +143,9 @@ def check():
         card = Card({HIS: LEGACY})
         assert play(card, port) == ((b'D&A', 2, 0), rows)
         assert card.files == {HIS: V1, BAK: LEGACY}
+        if port:
+            card = Card({HIS: LEGACY})
+            assert play(card, port, args=['--no-hyperspace-down']) == ((b'D&A', 2, 0), rows)
     for files in ({HIS: b'bad', BAK: LEGACY}, {TMP: LEGACY}):
         card = Card(files)
         assert play(card, 2) == ((b'D&A', 2, 0), rows)

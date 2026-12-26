@@ -59,7 +59,7 @@ def run(dev, count, args=(), *, schedule=None, edit=None, start=1, root=ROOT):
             screen, age = read(a['screen']), read(a['age'])
             opt = a['options']
             pages.append((screen, age, read(a['rng'], 4), read(a['title_rng'], 4),
-                          bytes(ram[opt:opt+21]), read(a['active_port']), ram[a['auto_used']]))
+                          bytes(ram[opt:opt+22]), read(a['active_port']), ram[a['auto_used']]))
             assert table(a) == [(b'AAA', 900), (b'BBB', 800), (b'CCC', 700)]
             p, n = read(sp+3), read(sp+6)
             assert p == a['cmd'] and n <= 4096
@@ -143,7 +143,7 @@ def starts(dev):
     # release it and press again; only the last press should fire.
     for args, seed in [(['--sound'], 0x444c),
                        (['--no-sound', '--seed=19', '--aspect=16:9', '--lives=5',
-                         '--start-wave=4', '--auto-timing=slow', '--no-ufo'], 19)]:
+                          '--start-wave=4', '--auto-timing=slow', '--no-ufo', '--no-hyperspace-down'], 19)]:
         reference = None
         for tick, phase in [(2, TITLE), (3, SCORES), (75, DEMO)]:
             for fire, port in [(SPACE, 1), (JOY1, 1), (JOY2, 2)]:

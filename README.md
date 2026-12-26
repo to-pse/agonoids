@@ -38,9 +38,21 @@ The game reserves VDP IDs 5200–5387 exclusively for its four resident font ban
 
 With sound enabled, the game takes over VDP audio channels 0–9 and checks their setup replies before play. A new effect can interrupt the previous note on the same channel. On exit the game silences the channels, removes their envelopes and sets square waves. Use `--no-sound` to leave the channels untouched.
 
-Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrusts and Fire 1 shoots. **Pull back or press Fire 2 for hyperspace.** Both controls share one trigger: release both before jumping again. A one-button joystick works as before. Escape exits.
+Copy the chosen binary to SD; load and run from MOS. Left/right rotate, up thrusts and Fire 1 shoots. **Pull back, press Fire 2 or use the Down arrow for hyperspace.** These controls share one trigger and cooldown. Release all enabled controls before jumping again. Escape exits.
 
 Press Fire 1 on either joystick to select that port and start from the title, high scores or demo. Port 1 is the default and wins simultaneous presses. The other joystick is ignored during play. Fire 2 does not start a game, shoot or edit initials. Arrow keys and Space work alongside the selected joystick. Space starts without switching ports, fires and confirms highscore initials. Release the start button or Space before firing. Both profiles include autopilot and `--diag` for optional raster diagnostics. See `--help` for options.
+
+### Joystick Down
+
+Pulling back triggers hyperspace by default, including on one-button joysticks. If you jump accidentally while turning, use `--no-hyperspace-down`. Down-left and down-right then just rotate. Fire 2 and the Down arrow still trigger hyperspace, and joystick Down still works in the initials editor. `--no-hyperspace` disables all jumps, even with `--hyperspace-down`.
+
+```text
+RUNBIN /agonoids.bin --no-hyperspace-down
+SET AgonVec$HyperspaceDown off
+RUNBIN /agonoids.bin --hyperspace-down
+```
+
+On MOS 3.0+, `SET AgonVec$HyperspaceDown off` disables the joystick shortcut for subsequent launches. Either command-line switch overrides the MOS setting for that run; the last example turns it back on. Use `SET AgonVec$HyperspaceDown on` or `UNSET AgonVec$HyperspaceDown` to restore the default. Missing or invalid values default to `on`.
 
 ### Display aspect
 

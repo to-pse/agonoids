@@ -10,7 +10,10 @@
 #include <stdio.h>
 #include <string.h>
 
-GameOptions options={false,true,true,true,false,true,true,1,3,12345,AUTO_OFF,AUTO_RELAXED};
+GameOptions options={
+ .damping=true,.sound=true,.highscore=true,.ufo=true,.hyperspace=true,.hyperspace_down=true,
+ .start_wave=1,.lives=3,.seed=12345,.auto_mode=AUTO_OFF,.auto_timing=AUTO_RELAXED
+};
 av_config resolved_config;
 #ifdef AGONOIDS_DEVELOPMENT
 #include <agonvec/csv.h>
@@ -26,7 +29,7 @@ static const av_benchmark_profile profiles[]={
 
 typedef struct {
  GameOptions game;
- bool practice;
+ bool practice,hyperspace_down_set;
 #ifdef AGONOIDS_DEVELOPMENT
  av_benchmark_cli request;
  BenchmarkRequest csv;
@@ -53,6 +56,8 @@ SWITCH(sound)
 SWITCH(ufo)
 SWITCH(hyperspace)
 SWITCH(highscore)
+FLAG(enable_hyperspace_down,hyperspace_down,true,p->hyperspace_down_set=true)
+FLAG(disable_hyperspace_down,hyperspace_down,false,p->hyperspace_down_set=true)
 #undef MARK
 #undef SWITCH
 #undef FLAG
@@ -186,7 +191,8 @@ static void benchmark_defaults(ParsedOptions *p,av_benchmark_result *result){
 static const av_cli_option *const descriptors[]={
  &av_cli_help, &av_cli_version, &av_cli_aspect, &av_cli_seed,
  FLAGS("diag",diagnostics), FLAGS("damping",damping), FLAGS("sound",sound),
- FLAGS("ufo",ufo), FLAGS("hyperspace",hyperspace), FLAGS("highscore",highscore),
+ FLAGS("ufo",ufo), FLAGS("hyperspace",hyperspace), FLAGS("hyperspace-down",hyperspace_down),
+ FLAGS("highscore",highscore),
  &(const av_cli_option){"auto","off|evade|fire|full","",auto_mode},
  &(const av_cli_option){"auto-timing","fast|relaxed|slow","",auto_timing},
  &(const av_cli_option){"start-wave","N","1..999",start_wave},
@@ -209,7 +215,10 @@ int options_parse(int argc,char **argv){
   puts("AGONOIDS " AGONOIDS_VERSION "\nUsage: agonoids [options]\n--help / --version\n"
        "--aspect=4:3|16:9 [AgonVec$Aspect or 4:3; benchmarks skip environment]\n"
        "--[no-]diag       [off]\n--[no-]damping    [on]\n--[no-]sound      [on]\n"
-       "--[no-]ufo        [on]\n--[no-]hyperspace [on]\n--[no-]highscore  [on]\n"
+       "--[no-]ufo        [on]\n--[no-]hyperspace [on; all triggers]\n"
+       "--[no-]hyperspace-down  joystick Down only [on]\n"
+       "  Overrides SET AgonVec$HyperspaceDown on|off\n"
+       "--[no-]highscore  [on]\n"
        "--auto=off|evade|fire|full [off]\n--auto-timing=fast|relaxed|slow [relaxed]\n"
        "--seed=N          1..65535\n--start-wave=N    1..999\n--lives=N         1..99\n"
 #ifdef AGONOIDS_DEVELOPMENT
@@ -259,6 +268,11 @@ int options_parse(int argc,char **argv){
  if(av_config_resolve(&resolved_config,&args.config,profile,av_mos_env_read,NULL)!=AV_CONFIG_OK){
   puts("Invalid configuration");
   return -1;
+ }
+ if(!profile&&!parsed.hyperspace_down_set){
+  char value[sizeof "off"];
+  if(av_mos_env_read(NULL,"AgonVec$HyperspaceDown",value,sizeof value)==AV_ENV_OK)
+   parsed.game.hyperspace_down=strcmp(value,"off")!=0;
  }
  if(args.seed){
   parsed.game.seed=args.seed;

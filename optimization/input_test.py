@@ -6,7 +6,7 @@ from collections import Counter
 
 from benchmark_csv_test import PROBE, probe_hook, watch
 from benchmark_test import called, state_bytes
-from cpu import ram, read
+from cpu import ram, read, word
 from game_trace import HOOK, KEYMAP, load_game, run_game
 
 UP, DOWN, LEFT, RIGHT, FIRE, FIRE2 = 1, 2, 4, 8, 16, 32
@@ -27,17 +27,40 @@ def controls(joy, port1, port2, keys):
             ram[KEYMAP+row] = mask
 
 
-def play(sequence, initial=IDLE, *, args=(), observe=None):
+def play(sequence, initial=IDLE, *, args=(), observe=None, env=None):
     addr, _, _ = load_game('adl')
     names = {addr[k]: k for k in ('getJoystickButtons', 'av_input_read',
                                   'mos_getkbmap', 'resetJoysticks')}
     calls = Counter()
     frames = []
     samples = iter([initial, *sequence])
+    # Supply a MOS ReadVar entry in spare RAM, keeping av_mos_env_read linked.
+    readvar = 0x81000
+    if env is not None:
+        lookup = addr['av_mos_lookup_readvar']
+        names[lookup], names[readvar] = 'lookup', 'readvar'
+        ram[lookup:lookup+2] = b'\xaf\xc9'  # XOR A; RET
+        ram[readvar:readvar+5] = b'\x21' + word(0) + b'\xc9'  # LD HL,status; RET
 
     @PROBE
     def probe(pc, sp, cycles):
+        if pc == readvar:  # indirect call
+            name, dst, actual, length, kind = (read(sp+i) for i in range(3, 18, 3))
+            key = bytes(ram[name:name+64]).split(b'\0')[0]
+            value = env.get(key)
+            ram[pc+1] = 6 if value is None else 0  # MOS_MISSING or success
+            if value is not None:
+                n = min(len(value), read(length))
+                ram[dst:dst+n] = value[:n]
+                ram[actual:actual+3] = word(name)
+                ram[length:length+3] = word(n)
+                ram[kind] = 0
+            return
         if not called(pc, sp):
+            return
+        if names[pc] == 'lookup':
+            entry = read(sp+3)
+            ram[entry:entry+3] = word(readvar)
             return
         calls[names[pc]] += 1
         if pc == addr['getJoystickButtons']:
@@ -72,7 +95,7 @@ def hyperspace(port):
     def stick(bits, other=0):
         return (bits, other, '') if port == 1 else (other, bits, '')
 
-    def trace(buttons, *, args=(), collision=False):
+    def trace(buttons, *, args=(), collision=False, env=None):
         states = []
 
         def capture(a, tick):
@@ -82,7 +105,7 @@ def hyperspace(port):
                 ship, rock = a['ships'], a['rocks']
                 ram[rock:rock+15] = bytes(ram[ship:ship+8]) + bytes(4) + b'\1\0\0'
 
-        frames = play([stick(FIRE), IDLE, *buttons], args=args, observe=capture)
+        frames = play([stick(FIRE), IDLE, *buttons], args=args, observe=capture, env=env)
         assert all(f[:2] == (2, port) for f in frames)
         return frames[2:], states[2:]
 
@@ -101,6 +124,32 @@ def hyperspace(port):
     assert twice([down]*181 + [second, both, down, second, down], second) == reference
     assert twice([(0, 0, 'D')]*186, down) == reference
     assert trace([stick(0, FIRE2)]*20) == trace([IDLE]*20)
+
+    off, on = '--no-hyperspace-down', '--hyperspace-down'
+    idle, jump = trace([IDLE]), trace([down])
+    assert trace([down], args=[off]) == idle
+    assert trace([down], args=[off, on]) == jump
+    assert trace([down], args=[on, off]) == idle
+    for turn in (LEFT, RIGHT):
+        diagonal = stick(DOWN | turn)
+        assert trace([diagonal]*8, args=[off]) == trace([stick(turn)]*8)
+        assert trace([diagonal])[0][0][4] == 14
+    assert trace([stick(DOWN | FIRE)], args=[off]) == trace([stick(FIRE)])
+    assert trace([stick(DOWN, FIRE2 | DOWN)], args=[off]) == idle
+    assert trace([second], args=[off]) == jump
+    # Hold the masked direction throughout. Switching between active sources
+    # cannot rearm the shared edge, but releasing both still can.
+    cursor = (*down[:2], 'D')
+    assert trace([both]*181 + [cursor]*5 + [down, cursor] + [down]*16, args=[off]) == reference
+    disabled, _ = trace([down, IDLE, second, IDLE, cursor], args=['--no-hyperspace', on])
+    assert all(f[4] == 0 for f in disabled)
+
+    name = b'AgonVec$HyperspaceDown'
+    for value in (b'on', b'', b'bad', b'offx', None):
+        assert trace([down], env={name: value}) == jump
+    assert trace([down], env={name: b'off'}) == idle
+    assert trace([down], env={name: b'off'}, args=[on]) == jump
+    assert trace([down], env={name: b'on'}, args=[off]) == idle
 
     # A press during cooldown is consumed, not queued until it expires.
     blocked, _ = trace([second, IDLE] + [IDLE]*20 + [second]*165)
